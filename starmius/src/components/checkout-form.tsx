@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { checkoutConfig } from "@/data/checkout";
 import { payments, type PaymentMethod, type Token } from "@/data/payments";
 import { site } from "@/data/site";
@@ -21,6 +21,9 @@ import { CryptoPanel } from "./crypto-panel";
 import { Thumb } from "./item-thumbs";
 import { PaymentMethods } from "./payment-methods";
 import { CityField } from "./city-field";
+import { AddressPicker, SaveControls, type SaveChoice } from "./address-picker";
+import { useAddressBook } from "./use-address-book";
+import { MAX_ADDRESSES } from "@/lib/address-book";
 import { OrderTotals } from "./order-totals";
 
 const REF_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -73,6 +76,47 @@ export function CheckoutForm() {
     }));
   }, [session]);
 
+  // Saved delivery details: pick one, tweak it, or deliver somewhere else.
+  const verified = session?.verified === true;
+  const book = useAddressBook(verified);
+  const [choice, setChoice] = useState("new");
+  const [saveIt, setSaveIt] = useState(true);
+  const [saveLabel, setSaveLabel] = useState("");
+  const [saveMode, setSaveMode] = useState<SaveChoice>("update");
+  const appliedDefault = useRef(false);
+  const picked = book.list.find((a) => a.id === choice);
+  const DELIVERY_FIELDS = ["fullName", "phone", "address", "city", "state", "notes"] as const;
+  const changed = picked ? DELIVERY_FIELDS.some((f) => (values[f] ?? "").trim() !== picked[f]) : false;
+
+  function choose(id: string) {
+    setChoice(id); setSaveMode("update"); setError("");
+    const a = book.list.find((x) => x.id === id);
+    setValues((v) => a
+      ? { ...v, fullName: a.fullName, phone: a.phone, address: a.address, city: a.city, state: a.state, notes: a.notes, email: a.email || v.email || session?.email || "" }
+      : { email: v.email ?? session?.email ?? "" });
+  }
+
+  // The default address fills the form once, as soon as the saved list is ready.
+  useEffect(() => {
+    if (!book.ready || appliedDefault.current) return;
+    appliedDefault.current = true;
+    const d = book.list.find((a) => a.isDefault) ?? book.list[0];
+    if (d) choose(d.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book.ready]);
+
+  /** Keeps the details for next time, if the customer wants that. Never blocks the order. */
+  function rememberDetails() {
+    if (!saveIt) return;
+    const c = cleanCustomer(values);
+    if (!c.fullName || !c.phone || !c.address || !c.city || !c.state) return;
+    if (picked && !changed) return;
+    const label = saveLabel.trim() || picked?.label || (book.list.length ? `Address ${book.list.length + 1}` : "Home");
+    const fields = { label, fullName: c.fullName, email: c.email, phone: c.phone, address: c.address, city: c.city, state: c.state, notes: c.notes };
+    if (picked && saveMode === "update") void book.save({ ...fields, label: picked.label }, { id: picked.id });
+    else void book.save(fields);
+  }
+
   const { whatsappBase, products, shipping } = useCatalog();
   // Delivery fee depends on the chosen state, so totals are recomputed here.
   const priced = useMemo(() => priceCart(lines, products, shipping, values.state, values.city), [lines, products, shipping, values.state, values.city]);
@@ -102,6 +146,7 @@ export function CheckoutForm() {
 
   async function payNaira() {
     setBusy(true);
+    rememberDetails();
     try {
       const res = await fetch("/api/paystack/initialize", {
         method: "POST",
@@ -160,6 +205,7 @@ export function CheckoutForm() {
       if (!url) throw new Error("WhatsApp contact is not configured.");
       try { sessionStorage.setItem(USDC_WA_KEY, url); } catch { /* storage unavailable */ }
       if (tab) tab.location.href = url;
+      rememberDetails();
       clear();
       router.push(`/checkout/complete?method=${kind === "bank" ? "bank" : method}&ref=${encodeURIComponent(data.ref)}`);
     } catch (e) {
@@ -182,7 +228,8 @@ export function CheckoutForm() {
     <form onSubmit={onSubmit} className="grid gap-16 lg:grid-cols-[1.5fr_1fr]">
       <div className="flex flex-col gap-12">
         <section aria-labelledby="details" className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
-          <h2 id="details" className="eyebrow sm:col-span-2">Your details</h2>
+          <h2 id="details" className="eyebrow sm:col-span-2">{book.ready && book.list.length > 0 ? "Deliver to" : "Your details"}</h2>
+          {book.ready && book.list.length > 0 && <AddressPicker list={book.list} choice={choice} onChoose={choose} />}
           {checkoutConfig.fields.map((f) => (
             <div key={f.name} className={f.half ? "" : "sm:col-span-2"}>
               <label htmlFor={f.name} className="field-label">{f.label}</label>
@@ -201,6 +248,10 @@ export function CheckoutForm() {
               )}
             </div>
           ))}
+          <SaveControls
+            enabled={saveIt} onEnabled={setSaveIt} label={saveLabel} onLabel={setSaveLabel}
+            picked={picked} changed={changed} mode={saveMode} onMode={setSaveMode} verified={verified} atLimit={book.list.length >= MAX_ADDRESSES}
+          />
         </section>
 
         <section aria-labelledby="payment" className="flex flex-col gap-6">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { site } from "@/data/site";
 import { AuthPanel } from "@/components/auth-panel";
 import { MyOrders } from "@/components/my-orders";
+import { SavedAddresses } from "@/components/saved-addresses";
 import { SectionHeading } from "@/components/section-heading";
 
 export const metadata: Metadata = { title: "Account" };
@@ -17,6 +18,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="mt-16"><AuthPanel next={safeNext(next)} /></div>
       </div>
       <MyOrders />
+      <SavedAddresses />
     </div>
   );
 }

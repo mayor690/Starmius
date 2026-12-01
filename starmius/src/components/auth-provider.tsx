@@ -1,5 +1,6 @@
 "use client";
 
+import { clearLocalAddresses } from "./use-address-book";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export interface PublicSession {
@@ -80,8 +81,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    // Saved addresses were synced from an account: do not leave them behind on a shared device.
+    if (session?.verified) clearLocalAddresses();
     setSession(null);
-  }, []);
+  }, [session]);
 
   const value = useMemo(() => ({ session, loading, methods, signIn, startEmail, verifyEmail, signOut }), [session, loading, methods, signIn, startEmail, verifyEmail, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
