@@ -13,8 +13,9 @@ function sniff(b: Buffer): "jpg" | "png" | "webp" | null {
   return null;
 }
 
+/** Pictures for products or banners. Owner, or staff allowed to edit either. */
 export async function POST(req: Request) {
-  const denied = await requireAdmin(req);
+  const denied = await requireAdmin(req, ["catalogue", "banners"]);
   if (denied) return denied;
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

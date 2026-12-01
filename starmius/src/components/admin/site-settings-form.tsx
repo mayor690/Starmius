@@ -23,7 +23,7 @@ const TABS: (TabDef<SettingsTab> & { hint: string })[] = [
   { id: "delivery", label: "Delivery", hint: "Delivery fees by state and by city or town." },
   { id: "store", label: "Stock & display", hint: "When to show low-stock labels, and how fast picture carousels move." },
   { id: "banners", label: "Banners & ads", hint: "Promotions, sponsored ads and the pop-up." },
-  { id: "team", label: "Team & system", hint: "Add payments staff, and check that saving and uploads work." },
+  { id: "team", label: "Team & system", hint: "Add staff and choose what each may do, see what they changed, and check that saving and uploads work." },
 ];
 export const isSettingsTab = (v: string): v is SettingsTab => TABS.some((t) => t.id === v);
 

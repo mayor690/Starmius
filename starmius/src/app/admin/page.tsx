@@ -7,10 +7,23 @@ export default async function AdminPage() {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
 
-  // Staff get the payments tab only, so the catalogue and settings are never sent to their browser.
-  if (session.role !== "owner") {
-    return <AdminApp role="payments" who={session.name} initialProducts={[]} initialCategories={[]} initialSettings={null} paystackConfigured={false} />;
+  if (session.role === "staff") {
+    // Staff receive only what their permissions need. Settings, payment details and stats are never sent to their browser.
+    const can = (p: "orders" | "catalogue" | "banners") => session.perms.includes(p);
+    const [products, categories, settings] = await Promise.all([
+      can("catalogue") ? getRawProducts() : Promise.resolve([]),
+      can("catalogue") ? getCategories() : Promise.resolve([]),
+      can("banners") ? getSettings() : Promise.resolve(null),
+    ]);
+    return (
+      <AdminApp role="staff" perms={session.perms} who={session.name} initialProducts={products} initialCategories={categories}
+        initialSettings={null} initialBanners={(settings?.banners ?? []).map(({ adRevenueNGN: _private, ...b }) => b)} paystackConfigured={false} />
+    );
   }
+
   const [products, categories, settings] = await Promise.all([getRawProducts(), getCategories(), getSettings()]);
-  return <AdminApp role="owner" who="Owner" initialProducts={products} initialCategories={categories} initialSettings={settings} paystackConfigured={Boolean(process.env.PAYSTACK_SECRET_KEY)} />;
+  return (
+    <AdminApp role="owner" perms={session.perms} who="Owner" initialProducts={products} initialCategories={categories} initialSettings={settings}
+      initialBanners={settings.banners} paystackConfigured={Boolean(process.env.PAYSTACK_SECRET_KEY)} />
+  );
 }

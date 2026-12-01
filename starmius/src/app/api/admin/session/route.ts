@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200, headers?: Record<string, string>) => 
 
 export async function GET() {
   const s = await getAdminSession();
-  return json({ admin: s !== null, role: s?.role ?? null, name: s?.name ?? null });
+  return json({ admin: s !== null, role: s?.role ?? null, name: s?.name ?? null, perms: s?.perms ?? [] });
 }
 
 /** Owner: password only. Staff: the name and password the owner gave them. */
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     if (m) {
       ok = true;
       recordLoginSuccess(ip);
-      await startAdminSession({ role: "payments", name: m.name, staffId: m.id, version: versionOf(m) });
+      await startAdminSession({ role: "staff", name: m.name, staffId: m.id, version: versionOf(m) });
     }
   } else if (passwordMatches(password)) {
     ok = true;

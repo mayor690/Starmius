@@ -2,12 +2,13 @@ import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { ALL_PERMS, type Perm } from "./perms";
 
 /**
  * Dashboard sign-in for the owner and for staff the owner creates.
  * - The owner's password lives in ADMIN_PASSWORD (min 12 chars). Signing uses AUTH_SECRET + that password,
  *   so changing either one signs everyone out.
- * - Staff sign in with the name and password the owner gave them. They can only work in Bank transfers.
+ * - Staff sign in with the name and password the owner gave them. They can only do what the owner ticked for them.
  * - A session is a signed, httpOnly, SameSite=Strict cookie that expires after 8 hours.
  * - Failed logins are rate limited per IP and globally (in memory, resets on restart).
  */
@@ -16,8 +17,9 @@ const COOKIE = "starmius_admin";
 const TTL_SECONDS = 60 * 60 * 8;
 const MIN_PASSWORD = 12;
 
-export type AdminRole = "owner" | "payments";
-export interface AdminSession { role: AdminRole; name: string; staffId?: string }
+export type AdminRole = "owner" | "staff";
+/** `perms` always comes from the staff record, not the cookie, so changes by the owner apply at once. */
+export interface AdminSession { role: AdminRole; name: string; staffId?: string; perms: Perm[] }
 
 export const adminConfigured = () => Boolean(process.env.AUTH_SECRET) && (process.env.ADMIN_PASSWORD ?? "").length >= MIN_PASSWORD;
 
@@ -34,7 +36,7 @@ export function passwordMatches(input: string): boolean {
   return adminConfigured() && safeEqual(input, process.env.ADMIN_PASSWORD ?? "");
 }
 
-interface Payload { exp: number; role: AdminRole; name: string; sid?: string; v?: string }
+interface Payload { exp: number; role: AdminRole | "payments"; name: string; sid?: string; v?: string }
 
 /** The signed-in person, or null. A staff session also stops working the moment the account is disabled, deleted or reset. */
 export async function getAdminSession(): Promise<AdminSession | null> {
@@ -45,12 +47,12 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   let p: Payload;
   try { p = JSON.parse(Buffer.from(payload, "base64url").toString()) as Payload; } catch { return null; }
   if (typeof p.exp !== "number" || p.exp <= Date.now() / 1000) return null;
-  if (p.role === "owner") return { role: "owner", name: "Owner" };
-  if (p.role === "payments" && p.sid) {
+  if (p.role === "owner") return { role: "owner", name: "Owner", perms: ALL_PERMS };
+  if ((p.role === "staff" || p.role === "payments") && p.sid) {
     const { getStaff, versionOf } = await import("./staff");
     const m = await getStaff(p.sid);
     if (!m || m.disabled || versionOf(m) !== p.v) return null;
-    return { role: "payments", name: m.name, staffId: m.id };
+    return { role: "staff", name: m.name, staffId: m.id, perms: m.perms };
   }
   return null;
 }
@@ -60,10 +62,10 @@ export async function isAdmin(): Promise<boolean> {
   return (await getAdminSession()) !== null;
 }
 
-export async function startAdminSession(who: { role: "owner" } | { role: "payments"; name: string; staffId: string; version: string }): Promise<void> {
+export async function startAdminSession(who: { role: "owner" } | { role: "staff"; name: string; staffId: string; version: string }): Promise<void> {
   const body: Payload = who.role === "owner"
     ? { exp: Math.floor(Date.now() / 1000) + TTL_SECONDS, role: "owner", name: "Owner" }
-    : { exp: Math.floor(Date.now() / 1000) + TTL_SECONDS, role: "payments", name: who.name, sid: who.staffId, v: who.version };
+    : { exp: Math.floor(Date.now() / 1000) + TTL_SECONDS, role: "staff", name: who.name, sid: who.staffId, v: who.version };
   const payload = Buffer.from(JSON.stringify(body)).toString("base64url");
   (await cookies()).set(COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
@@ -91,11 +93,16 @@ export function sameOrigin(req: Request): boolean {
 
 /**
  * For API routes: returns an error response, or null when the caller is allowed.
- * `who` is "owner" (default) for owner-only routes, or "any" to also let staff in.
+ * `who` is "owner" (default) for owner-only routes, "any" for any signed-in person, or a permission (or a list of them)
+ * that a staff member must have. The owner always passes. Anyone else gets "Not found", so the route is not revealed.
  */
-export async function requireAdmin(req: Request, who: "owner" | "any" = "owner"): Promise<NextResponse | null> {
+export async function requireAdmin(req: Request, who: "owner" | "any" | Perm | Perm[] = "owner"): Promise<NextResponse | null> {
   const session = await getAdminSession();
-  if (!session || (who === "owner" && session.role !== "owner")) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const allowed = !session ? false
+    : session.role === "owner" || who === "any" ? true
+    : who === "owner" ? false
+    : (Array.isArray(who) ? who : [who]).some((p) => session.perms.includes(p));
+  if (!session || !allowed) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!["GET", "HEAD"].includes(req.method) && !sameOrigin(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   return null;
 }

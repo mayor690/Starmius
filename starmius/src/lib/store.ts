@@ -60,7 +60,9 @@ export async function getAllProducts(): Promise<Product[]> {
 }
 export const getCategories = async () => (await readCatalog()).categories;
 export const getSettings = readSettings;
-export const getActiveBanners = async () => (await readSettings()).banners.filter((b) => isLive(b));
+/** Banners for visitors. What an advertiser paid is private, so it never leaves the server on public pages. */
+export const getActiveBanners = async () =>
+  (await readSettings()).banners.filter((b) => isLive(b)).map(({ adRevenueNGN: _private, ...b }) => b);
 export const getCarouselSeconds = async () => (await readSettings()).carouselSeconds;
 export const getUsdc = async () => (await readSettings()).usdc;
 /** Card payments show only when switched on in the dashboard and the Paystack key is set on the server. */

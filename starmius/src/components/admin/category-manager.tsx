@@ -6,7 +6,8 @@ import type { Category, Product } from "@/lib/types";
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
-export function CategoryManager({ categories, products, onChange }: { categories: Category[]; products: Product[]; onChange: (c: Category[]) => void }) {
+/** `canDelete` is false for staff: they can add, rename and reorder. New rows they have not saved yet can still be removed. */
+export function CategoryManager({ categories, products, onChange, canDelete = true }: { categories: Category[]; products: Product[]; onChange: (c: Category[]) => void; canDelete?: boolean }) {
   const [rows, setRows] = useState<Category[]>(categories);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState("");
@@ -71,8 +72,10 @@ export function CategoryManager({ categories, products, onChange }: { categories
               <div className="flex items-end gap-4 text-xs font-medium uppercase tracking-[0.15em]">
                 <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-champagne-700 disabled:opacity-30" aria-label="Move up">&uarr;</button>
                 <button type="button" onClick={() => move(i, 1)} disabled={i === rows.length - 1} className="text-champagne-700 disabled:opacity-30" aria-label="Move down">&darr;</button>
-                <button type="button" disabled={n > 0} title={n > 0 ? `${n} products use this category` : undefined}
-                  onClick={() => setRows(rows.filter((_, x) => x !== i))} className="text-red-800 disabled:opacity-30">Delete</button>
+                {(canDelete || fresh.has(c.id)) && (
+                  <button type="button" disabled={n > 0} title={n > 0 ? `${n} products use this category` : undefined}
+                    onClick={() => setRows(rows.filter((_, x) => x !== i))} className="text-red-800 disabled:opacity-30">Delete</button>
+                )}
               </div>
               {n > 0 && <p className="text-xs text-muted sm:col-span-3">{n} product{n === 1 ? "" : "s"} in this category. Move them before deleting it.</p>}
             </li>

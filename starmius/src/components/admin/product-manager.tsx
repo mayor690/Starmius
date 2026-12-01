@@ -8,7 +8,8 @@ import { ProductForm } from "./product-form";
 
 const STOCK: Record<string, string> = { in_stock: "In stock", low_stock: "Low stock", preorder: "Pre-order", out_of_stock: "Out of stock" };
 
-export function ProductManager({ products, categories, onChange }: { products: Product[]; categories: Category[]; onChange: (p: Product[]) => void }) {
+/** `canDelete` is false for staff: they can add and edit, but only the owner can delete. */
+export function ProductManager({ products, categories, onChange, canDelete = true }: { products: Product[]; categories: Category[]; onChange: (p: Product[]) => void; canDelete?: boolean }) {
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -62,7 +63,7 @@ export function ProductManager({ products, categories, onChange }: { products: P
             <p className="text-sm">{formatNGN(p.priceNGN)} <span className="text-champagne-700">/ {formatUSD(p.priceUSDC)}</span></p>
             <div className="flex gap-5 text-xs font-medium uppercase tracking-[0.2em]">
               <button type="button" className="text-champagne-700 hover:text-ink" onClick={() => { setNotice(""); setEditing(p); }}>Edit</button>
-              <button type="button" className="text-red-800 hover:text-red-950" onClick={() => void remove(p)}>Delete</button>
+              {canDelete && <button type="button" className="text-red-800 hover:text-red-950" onClick={() => void remove(p)}>Delete</button>}
             </div>
           </li>
         ))}

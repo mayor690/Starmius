@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession, requireAdmin } from "@/lib/admin-auth";
+import { logActivity } from "@/lib/activity";
 import { pictureBySlug } from "@/lib/order-images";
 import { cancelOrder, listOrders, markReceived, setFulfilment, SETTABLE, type Fulfilment } from "@/lib/orders";
 import { recordPaidOrder } from "@/lib/stats";
@@ -8,7 +9,7 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 
 /** Owner and payments staff both work here. Cancelling and accepting a different amount stay with the owner. */
 export async function GET(req: Request) {
-  const denied = await requireAdmin(req, "any");
+  const denied = await requireAdmin(req, "orders");
   if (denied) return denied;
   const [orders, pic] = await Promise.all([listOrders(), pictureBySlug()]);
   return json({ orders: orders.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, image: pic(i.slug) })) })) });
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
 interface Body { action?: unknown; ref?: unknown; reference?: unknown; received?: unknown; force?: unknown; status?: unknown; note?: unknown }
 
 export async function POST(req: Request) {
-  const denied = await requireAdmin(req, "any");
+  const denied = await requireAdmin(req, "orders");
   if (denied) return denied;
   const session = await getAdminSession();
   const owner = session?.role === "owner";
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
       const status = b.status as Fulfilment;
       if (!SETTABLE.includes(status)) return json({ error: "Unknown delivery status." }, 400);
       const r = await setFulfilment({ ref, status, note: typeof b.note === "string" ? b.note : undefined, by });
+      if (r.ok && !owner) await logActivity(by, "Updated delivery", `${ref}: ${status.replace(/_/g, " ")}`);
       return r.ok ? json({ order: r.value }) : json({ error: r.error }, 400);
     }
 
@@ -49,6 +51,7 @@ export async function POST(req: Request) {
       by,
     });
     if (!r.ok) return json({ error: r.error }, 400);
+    if (!owner) await logActivity(by, "Confirmed a payment", ref);
 
     // Counts as a sale on the Stats page. Safe to repeat: each reference is stored once.
     const o = r.value;

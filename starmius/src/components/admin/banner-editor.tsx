@@ -10,7 +10,8 @@ import { UtmHelper } from "./utm-helper";
 
 const entries = <T extends string>(o: Record<T, string>) => Object.entries(o) as [T, string][];
 
-export function BannerEditor({ value, onChange }: { value: Banner[]; onChange: (v: Banner[]) => void }) {
+/** `showRevenue` is false for staff: what an advertiser paid is private to the owner. */
+export function BannerEditor({ value, onChange, showRevenue = true }: { value: Banner[]; onChange: (v: Banner[]) => void; showRevenue?: boolean }) {
   const patch = (i: number, p: Partial<Banner>) => onChange(value.map((b, n) => (n === i ? { ...b, ...p } : b)));
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -93,11 +94,11 @@ export function BannerEditor({ value, onChange }: { value: Banner[]; onChange: (
                   <input id={`ba-${i}`} maxLength={60} className="field" placeholder="Another business paying for this space" value={b.advertiser ?? ""} onChange={(e) => patch(i, { advertiser: e.target.value })} />
                   <p className="mt-1 text-xs text-muted">Shows to visitors as &quot;Sponsored by ...&quot;. Use a full https:// link below.</p>
                 </div>
-                <div>
+                {showRevenue && <div>
                   <label className="field-label" htmlFor={`bp2-${i}`}>Amount they paid (NGN, optional)</label>
                   <input id={`bp2-${i}`} type="number" min={0} step={1} className="field" value={b.adRevenueNGN ?? ""} onChange={(e) => patch(i, { adRevenueNGN: e.target.value === "" ? undefined : Number(e.target.value) })} />
                   <p className="mt-1 text-xs text-muted">Only for your Stats page. Visitors never see it.</p>
-                </div>
+                </div>}
                 <div>
                   <label className="field-label" htmlFor={`bb-${i}`}>Label (optional)</label>
                   <input id={`bb-${i}`} maxLength={20} className="field" placeholder={BANNER_TYPE_LABELS[b.type]} value={b.badge ?? ""} onChange={(e) => patch(i, { badge: e.target.value })} />

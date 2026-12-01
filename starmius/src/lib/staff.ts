@@ -1,18 +1,19 @@
 import "server-only";
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { cleanPerms, type Perm } from "./perms";
 import { readDoc, writeDoc } from "./storage";
 
 /**
- * Staff accounts the owner creates, so helpers can confirm payments without the owner's password.
- * Passwords are stored only as PBKDF2 hashes. Staff can see and confirm bank transfers and nothing else.
+ * Staff accounts the owner creates, so helpers can work without the owner's password.
+ * Each one gets only the permissions the owner ticks: orders, catalogue, banners. Settings, payment details, stats and
+ * staff accounts are never available to staff. Passwords are stored only as PBKDF2 hashes.
  */
-
-export type StaffRole = "payments";
 
 export interface StaffMember {
   id: string;
   name: string;
-  role: StaffRole;
+  /** What this person may do. Older accounts had a single "payments" role, which meant orders only. */
+  perms: Perm[];
   salt: string;
   hash: string;
   createdAt: string;
@@ -27,7 +28,10 @@ export const MIN_STAFF_PASSWORD = 10;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}$/;
 const ITERATIONS = 100_000; // the most Cloudflare Workers allows
 
-const load = () => readDoc<StaffDoc>("staff", () => ({ members: [] }));
+const load = async (): Promise<StaffDoc> => {
+  const doc = await readDoc<{ members: (StaffMember & { role?: string })[] }>("staff", () => ({ members: [] }));
+  return { members: doc.members.map(({ role: _role, ...m }) => ({ ...m, perms: m.perms ? cleanPerms(m.perms) : (["orders"] as Perm[]) })) };
+};
 
 let queue: Promise<unknown> = Promise.resolve();
 function locked<T>(fn: () => Promise<T>): Promise<T> {
@@ -65,24 +69,25 @@ function checkPassword(pw: string): string {
   return "";
 }
 
-export function createStaff(name: string, password: string): Promise<StaffResult> {
+export function createStaff(name: string, password: string, perms: Perm[]): Promise<StaffResult> {
   return locked(async () => {
     const n = name.trim();
     if (!NAME.test(n)) return { ok: false, error: "Use 2 to 30 letters, numbers, spaces, dots, dashes or underscores for the name." } as const;
     const bad = checkPassword(password);
     if (bad) return { ok: false, error: bad } as const;
+    if (!perms.length) return { ok: false, error: "Choose at least one thing this person can do." } as const;
     const doc = structuredClone(await load());
     if (doc.members.length >= 20) return { ok: false, error: "You can have up to 20 staff accounts." } as const;
     if (doc.members.some((m) => m.name.toLowerCase() === n.toLowerCase())) return { ok: false, error: "A staff account already uses that name." } as const;
     const salt = randomBytes(16).toString("hex");
-    const member: StaffMember = { id: randomBytes(6).toString("hex"), name: n, role: "payments", salt, hash: await derive(password, salt), createdAt: new Date().toISOString(), disabled: false };
+    const member: StaffMember = { id: randomBytes(6).toString("hex"), name: n, perms, salt, hash: await derive(password, salt), createdAt: new Date().toISOString(), disabled: false };
     doc.members.push(member);
     await writeDoc("staff", doc);
     return { ok: true, value: strip(member) } as const;
   });
 }
 
-export function updateStaff(id: string, change: { password?: string; disabled?: boolean }): Promise<StaffResult> {
+export function updateStaff(id: string, change: { password?: string; disabled?: boolean; perms?: Perm[] }): Promise<StaffResult> {
   return locked(async () => {
     const doc = structuredClone(await load());
     const m = doc.members.find((x) => x.id === id);
@@ -94,6 +99,10 @@ export function updateStaff(id: string, change: { password?: string; disabled?: 
       m.hash = await derive(change.password, m.salt);
     }
     if (change.disabled !== undefined) m.disabled = change.disabled;
+    if (change.perms !== undefined) {
+      if (!change.perms.length) return { ok: false, error: "Choose at least one thing this person can do, or switch the account off." } as const;
+      m.perms = change.perms;
+    }
     await writeDoc("staff", doc);
     return { ok: true, value: strip(m) } as const;
   });
