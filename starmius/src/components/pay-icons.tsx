@@ -72,7 +72,30 @@ export function ChainIcon({ id, className }: { id: string; className?: string })
         </svg>
       );
     case "arc":
-      return <Disc fill="#0d0c0b" className={className}><path d="M8.500 21.500a8 8 0 0 1 15 0" fill="none" stroke="#d8b98c" strokeWidth="2.200" strokeLinecap="round" /><circle cx="16" cy="12" r="1.600" fill="#d8b98c" /></Disc>;
+      // The Arc mark: a silver arch with a hook, on a deep blue gradient.
+      return (
+        <svg viewBox="0 0 400 400" className={className ?? "size-8"} aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="arc-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#001636" />
+              <stop offset="0.62" stopColor="#022a52" />
+              <stop offset="1" stopColor="#4f7ea3" />
+            </linearGradient>
+            <linearGradient id="arc-fg" x1="0.2" y1="0" x2="0.8" y2="1">
+              <stop offset="0" stopColor="#f8fafc" />
+              <stop offset="1" stopColor="#a9b6c8" />
+            </linearGradient>
+            <clipPath id="arc-clip"><circle cx="200" cy="200" r="200" /></clipPath>
+          </defs>
+          <g clipPath="url(#arc-clip)">
+            <rect width="400" height="400" fill="url(#arc-bg)" />
+            <path
+              d="M75 332C85 190 130 70 205 66C285 62 322 200 331 334C290 312 235 300 178 297L181 252L270 247C268 190 245 112 208 112C160 112 128 230 122 332Z"
+              fill="url(#arc-fg)"
+            />
+          </g>
+        </svg>
+      );
     default:
       return <Disc fill="#8a6b40" className={className}><circle cx="16" cy="16" r="5" {...W} /></Disc>;
   }
