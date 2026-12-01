@@ -53,7 +53,7 @@ export function CategoryManager({ categories, products, onChange }: { categories
 
   return (
     <section aria-labelledby="cats-title" className="max-w-3xl">
-      <h2 id="cats-title" className="font-display text-3xl font-medium">Categories</h2>
+      <h3 id="cats-title" className="font-display text-2xl font-medium">Categories</h3>
       <p className="mt-2 text-sm text-muted">These appear as filters on the Shop page, in the order below.</p>
       <ul className="mt-8 flex flex-col gap-5">
         {rows.map((c, i) => {

@@ -34,7 +34,7 @@ export function BannerEditor({ value, onChange }: { value: Banner[]; onChange: (
 
   return (
     <section>
-      <h2 className="font-display text-3xl font-medium">Banners and promotions</h2>
+      <h3 className="font-display text-2xl font-medium">Banners and promotions</h3>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
         Show adverts, promos and hot sales on your shop. The samples below are switched off. Turn one on, change the words and link, then save. Dates are optional and follow Nigeria time.
       </p>

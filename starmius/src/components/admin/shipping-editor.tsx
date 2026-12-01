@@ -26,7 +26,7 @@ export function ShippingEditor({ value, onChange }: { value: ShippingConfig; onC
 
   return (
     <section>
-      <h2 className="font-display text-3xl font-medium">Delivery fees</h2>
+      <h3 className="font-display text-2xl font-medium">Delivery fees</h3>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         Customers choose their state at checkout and pay the fee of the zone that includes it. Any state not in a zone, and &quot;Outside Nigeria&quot;, pays the default fee. Use 0 for free delivery.
       </p>

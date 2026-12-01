@@ -22,7 +22,17 @@ function limited(ip: string): boolean {
 
 export async function GET(req: Request) {
   if (limited(clientIp(req))) return json({ error: "Please slow down and try again in a minute." }, 429);
-  const ref = (new URL(req.url).searchParams.get("ref") ?? "").trim();
+  const params = new URL(req.url).searchParams;
+
+  // Several at once, for "my orders on this device" (up to 20).
+  const many = params.get("refs");
+  if (many) {
+    const refs = [...new Set(many.split(",").map((r) => r.trim()).filter((r) => REF.test(r)))].slice(0, 20);
+    const found = await Promise.all(refs.map(async (r) => (await publicStatus(r)) ?? (await publicStatus(r.toUpperCase()))));
+    return json({ orders: found.filter((o) => o !== null) });
+  }
+
+  const ref = (params.get("ref") ?? "").trim();
   if (!REF.test(ref)) return json({ error: "Enter the order reference from your confirmation." }, 400);
   const s = (await publicStatus(ref)) ?? (await publicStatus(ref.toUpperCase()));
   return s ? json({ order: s }) : json({ error: "We could not find that order yet. If you just paid, wait a moment and try again." }, 404);

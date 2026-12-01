@@ -10,7 +10,7 @@ export function BankEditor({ value, onChange }: { value: BankSettings; onChange:
 
   return (
     <section>
-      <h2 className="font-display text-3xl font-medium">Bank transfer</h2>
+      <h3 className="font-display text-2xl font-medium">Bank transfer</h3>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
         Customers see these details at checkout, transfer the exact amount with their order reference as the narration, then confirm on WhatsApp. When the alert reaches you, mark the order as received in the <strong>Bank transfers</strong> tab.
       </p>

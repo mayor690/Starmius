@@ -1,36 +1,76 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { adminApi } from "@/lib/admin-api";
 import type { Category, Product, SiteSettings } from "@/lib/types";
-import { OrdersPanel } from "./orders-panel";
 import { CategoryManager } from "./category-manager";
+import { OrdersPanel } from "./orders-panel";
 import { ProductManager } from "./product-manager";
-import { SiteSettingsForm } from "./site-settings-form";
+import { isSettingsTab, SiteSettingsForm, type SettingsTab } from "./site-settings-form";
 import { StatsPanel } from "./stats-panel";
+import { SubTabs, type TabDef } from "./sub-tabs";
 
-type Tab = "products" | "categories" | "bank" | "stats" | "site";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "products", label: "Products" },
-  { id: "categories", label: "Categories" },
-  { id: "bank", label: "Orders" },
+type Section = "orders" | "catalogue" | "stats" | "settings";
+type CatalogueTab = "products" | "categories";
+
+const SECTIONS: TabDef<Section>[] = [
+  { id: "orders", label: "Orders" },
+  { id: "catalogue", label: "Catalogue" },
   { id: "stats", label: "Stats" },
-  { id: "site", label: "Settings" },
+  { id: "settings", label: "Settings" },
 ];
+const CATALOGUE: TabDef<CatalogueTab>[] = [{ id: "products", label: "Products" }, { id: "categories", label: "Categories" }];
+
+/** The address bar remembers where you are (for example #settings/payments), so a refresh or a bookmark lands in the same place. */
+function readHash(): { section: Section; sub: string } | null {
+  const [a = "", b = ""] = window.location.hash.replace(/^#/, "").split("/");
+  return SECTIONS.some((s) => s.id === a) ? { section: a as Section, sub: b } : null;
+}
+
+/** Keeps a section's screen alive once opened, so unsaved edits are not lost when you look at another section. */
+function Pane({ active, seen, children }: { active: boolean; seen: boolean; children: ReactNode }) {
+  if (!seen) return null;
+  return <div hidden={!active}>{children}</div>;
+}
 
 export function AdminApp({ role, who, initialProducts, initialCategories, initialSettings, paystackConfigured }: {
   role: "owner" | "payments"; who: string; initialProducts: Product[]; initialCategories: Category[]; initialSettings: SiteSettings | null; paystackConfigured: boolean;
 }) {
   const router = useRouter();
   const owner = role === "owner";
-  const tabs = owner ? TABS : TABS.filter((t) => t.id === "bank");
-  const [tab, setTab] = useState<Tab>(owner ? "products" : "bank");
+  const sections = owner ? SECTIONS : SECTIONS.filter((t) => t.id === "orders");
+  const [section, setSectionState] = useState<Section>("orders");
+  const [catalogueTab, setCatalogueTab] = useState<CatalogueTab>("products");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("contact");
+  const [seen, setSeen] = useState<Set<Section>>(new Set<Section>(["orders"]));
   const [products, setProducts] = useState(initialProducts);
   const [categories, setCategories] = useState(initialCategories);
-  const [pendingBank, setPendingBank] = useState(0);
-  // Show the waiting count on the tab from the start, so a new transfer is noticed.
-  useEffect(() => { adminApi<{ orders: { status: string }[] }>("/api/admin/orders", "GET").then((r) => setPendingBank(r.orders.filter((o) => o.status === "pending").length)).catch(() => undefined); }, []);
+  const [pending, setPending] = useState(0);
+
+  const go = useCallback((next: Section, sub?: string) => {
+    setSectionState(next);
+    setSeen((cur) => (cur.has(next) ? cur : new Set(cur).add(next)));
+    if (next === "catalogue" && sub === "categories") setCatalogueTab("categories");
+    if (next === "catalogue" && sub === "products") setCatalogueTab("products");
+    if (next === "settings" && sub && isSettingsTab(sub)) setSettingsTab(sub);
+  }, []);
+
+  useEffect(() => {
+    const apply = () => { const h = readHash(); if (h && (owner || h.section === "orders")) go(h.section, h.sub); };
+    apply();
+    window.addEventListener("hashchange", apply);
+    return () => window.removeEventListener("hashchange", apply);
+  }, [go, owner]);
+
+  const sub = section === "catalogue" ? catalogueTab : section === "settings" ? settingsTab : "";
+  useEffect(() => {
+    const hash = `#${section}${sub ? `/${sub}` : ""}`;
+    if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
+  }, [section, sub]);
+
+  // Show the waiting count on the Orders tab from the start, so a new payment is noticed.
+  useEffect(() => { adminApi<{ orders: { status: string }[] }>("/api/admin/orders", "GET").then((r) => setPending(r.orders.filter((o) => o.status === "pending").length)).catch(() => undefined); }, []);
 
   async function signOut() {
     await adminApi("/api/admin/session", "DELETE").catch(() => undefined);
@@ -38,9 +78,11 @@ export function AdminApp({ role, who, initialProducts, initialCategories, initia
     router.refresh();
   }
 
+  const nav = sections.map((t) => (t.id === "orders" ? { ...t, badge: pending } : t));
+
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-champagne-300/60 pb-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-6">
         <div>
           <p className="gold-text font-display text-3xl font-medium tracking-[0.2em]">STARMIUS</p>
           <p className="eyebrow mt-2">{owner ? "Owner dashboard" : `Payments desk \u00b7 ${who}`}</p>
@@ -51,21 +93,29 @@ export function AdminApp({ role, who, initialProducts, initialCategories, initia
         </div>
       </header>
 
-      <nav aria-label="Dashboard sections" className="mt-8 flex flex-wrap gap-x-10 gap-y-3">
-        {tabs.map((t) => (
-          <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined}
-            className={`border-b pb-1 text-xs font-medium uppercase tracking-[0.3em] transition-colors ${tab === t.id ? "border-champagne-600 text-champagne-700" : "border-transparent text-muted hover:text-ink"}`}>
-            {t.label}{t.id === "bank" && pendingBank > 0 && <span className="ml-2 bg-champagne-600 px-1.5 py-0.5 text-[0.65rem] text-ivory-50">{pendingBank}</span>}
-          </button>
-        ))}
-      </nav>
+      <SubTabs tabs={nav} value={section} onChange={(id) => go(id)} label="Dashboard sections" variant="main" idPrefix="admin" />
 
-      <div className="mt-10">
-        {tab === "products" && <ProductManager products={products} categories={categories} onChange={setProducts} />}
-        {tab === "categories" && <CategoryManager categories={categories} products={products} onChange={setCategories} />}
-        {tab === "bank" && <OrdersPanel onPending={setPendingBank} owner={owner} />}
-        {tab === "stats" && <StatsPanel />}
-        {tab === "site" && owner && initialSettings && <SiteSettingsForm initial={initialSettings} paystackConfigured={paystackConfigured} />}
+      <div role="tabpanel" id={`admin-panel-${section}`} aria-labelledby={`admin-tab-${section}`} className="mt-10">
+        <Pane active={section === "orders"} seen={seen.has("orders")}>
+          <OrdersPanel onPending={setPending} owner={owner} />
+        </Pane>
+        {owner && (
+          <Pane active={section === "catalogue"} seen={seen.has("catalogue")}>
+            <h2 className="font-display text-3xl font-medium">Catalogue</h2>
+            <div className="mt-6"><SubTabs tabs={CATALOGUE} value={catalogueTab} onChange={setCatalogueTab} label="Catalogue sections" idPrefix="catalogue" /></div>
+            <p className="mt-5 text-sm text-muted">{catalogueTab === "products" ? "Everything you sell: prices in naira and dollars, stock, pictures and descriptions." : "The groups shoppers filter by on the Shop page."}</p>
+            <div className="mt-8">
+              {catalogueTab === "products" && <ProductManager products={products} categories={categories} onChange={setProducts} />}
+              {catalogueTab === "categories" && <CategoryManager categories={categories} products={products} onChange={setCategories} />}
+            </div>
+          </Pane>
+        )}
+        {owner && <Pane active={section === "stats"} seen={seen.has("stats")}><StatsPanel /></Pane>}
+        {owner && initialSettings && (
+          <Pane active={section === "settings"} seen={seen.has("settings")}>
+            <SiteSettingsForm initial={initialSettings} paystackConfigured={paystackConfigured} tab={settingsTab} onTab={setSettingsTab} />
+          </Pane>
+        )}
       </div>
     </div>
   );

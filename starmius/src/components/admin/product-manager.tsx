@@ -41,7 +41,7 @@ export function ProductManager({ products, categories, onChange }: { products: P
   return (
     <section aria-labelledby="products-title">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id="products-title" className="font-display text-3xl font-medium">{products.length} products</h2>
+        <h3 id="products-title" className="font-display text-2xl font-medium">{products.length} products</h3>
         <button type="button" className="btn btn-primary" onClick={() => { setNotice(""); setEditing("new"); }} disabled={!categories.length}>Add product</button>
       </div>
       {!categories.length && <p className="mt-4 text-sm text-muted">Create a category first.</p>}

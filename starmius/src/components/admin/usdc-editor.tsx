@@ -24,7 +24,7 @@ export function UsdcEditor({ value, onChange }: { value: UsdcSettings; onChange:
 
   return (
     <section>
-      <h2 className="font-display text-3xl font-medium">Crypto payments (USDC and USDT)</h2>
+      <h3 className="font-display text-2xl font-medium">Crypto payments (USDC and USDT)</h3>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
         Customers who pay in crypto are shown these addresses at checkout. Both tokens are worth one dollar, so item prices are shown in dollars and the customer pays the same amount in USDC or USDT. Copy each address straight from your wallet, never type it. Money sent to a wrong address cannot be recovered, so send a small test amount of each token first.
       </p>

@@ -53,7 +53,7 @@ export function StaffManager() {
 
   return (
     <section>
-      <h2 className="font-display text-3xl font-medium">Payments staff</h2>
+      <h3 className="font-display text-2xl font-medium">Payments staff</h3>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
         Give helpers their own sign-in so more people can confirm bank transfers quickly. Staff see only the Bank transfers tab. They can mark an exact-amount transfer as received, but cannot cancel orders, accept a different amount, or change anything else. Every confirmation shows who did it.
       </p>

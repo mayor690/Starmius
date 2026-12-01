@@ -112,6 +112,18 @@ export async function listOrders(limit = 400): Promise<Order[]> {
   return (await readDoc<LocalFile>(DOC, empty)).orders.map(normalise).sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
 }
 
+/** Orders placed with this email address, newest first. Only call it for an email that Google has verified. */
+export async function listOrdersByEmail(email: string, limit = 100): Promise<Order[]> {
+  const e = email.trim().toLowerCase();
+  if (!e) return [];
+  const db = await getDb();
+  if (db) {
+    const r = await db.prepare("SELECT data FROM bank_orders WHERE lower(json_extract(data, '$.customer.email')) = ? ORDER BY at DESC LIMIT ?").bind(e, limit).all<{ data: string }>();
+    return (r.results ?? []).map((x) => parse(x.data));
+  }
+  return (await listOrders(2000)).filter((o) => o.customer.email.trim().toLowerCase() === e).slice(0, limit);
+}
+
 /** What a customer may see about their own order. No personal details. */
 export interface PublicStatus { ref: string; method: OrderMethod; payment: Order["status"]; status: Fulfilment; at: string; paidAt?: string; updatedAt: string; note?: string }
 

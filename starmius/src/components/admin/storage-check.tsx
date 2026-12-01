@@ -27,7 +27,7 @@ export function StorageCheck() {
 
   return (
     <section>
-      <h2 className="font-display text-3xl font-medium">Storage check</h2>
+      <h3 className="font-display text-2xl font-medium">Storage check</h3>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">Tests that saving changes and uploading images work where your site is hosted. If something fails, the message says what to fix.</p>
       <button type="button" className="btn btn-outline mt-5" onClick={() => void run()} disabled={busy}>{busy ? "Checking" : "Run storage check"}</button>
       {error && <p role="alert" className="mt-4 text-sm text-red-800">{error}</p>}

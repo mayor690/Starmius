@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { rememberOrder } from "@/lib/my-orders";
 import type { Fulfilment } from "@/lib/orders";
 
 interface Status { ref: string; method: string; payment: "pending" | "paid" | "cancelled"; status: Fulfilment; at: string; paidAt?: string; updatedAt: string; note?: string }
@@ -41,7 +42,7 @@ export function OrderStatus({ reference }: { reference: string }) {
     try {
       const res = await fetch(`/api/orders/status?ref=${encodeURIComponent(reference)}`, { cache: "no-store" });
       const data = (await res.json().catch(() => ({}))) as { order?: Status; error?: string };
-      if (res.ok && data.order) { setStatus(data.order); setMessage(""); }
+      if (res.ok && data.order) { setStatus(data.order); setMessage(""); rememberOrder(data.order.ref); }
       else setMessage(data.error ?? "We could not check your order just now.");
     } catch { setMessage("We could not check your order just now. We will keep trying."); }
     setChecked(new Date());
