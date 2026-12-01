@@ -1,9 +1,25 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { emailMode } from "@/lib/email";
 import { storageHealth } from "@/lib/storage";
 
+/** Owner only. Reports whether saving, uploads and customer sign-in are set up on this site. */
 export async function GET(req: Request) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
-  return NextResponse.json(await storageHealth(), { headers: { "Cache-Control": "no-store" } });
+  const mode = emailMode();
+  const secret = Boolean(process.env.AUTH_SECRET);
+  const signIn = {
+    secret: secret
+      ? { ok: true, detail: "AUTH_SECRET is set." }
+      : { ok: false, detail: "Add AUTH_SECRET (a long random value). Customer sign-in cannot work without it." },
+    google: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+      ? { ok: true, detail: "Google client ID is set. In Google Cloud, the site address must be listed under Authorised JavaScript origins." }
+      : { ok: false, detail: "Add NEXT_PUBLIC_GOOGLE_CLIENT_ID as a build variable, then redeploy." },
+    email:
+      mode === "provider" ? { ok: secret, detail: secret ? "Codes are emailed through Resend." : "Needs AUTH_SECRET too." }
+      : mode === "dev-log" ? { ok: false, detail: "No email provider yet: codes only print in the server log (testing only). Add RESEND_API_KEY and EMAIL_FROM." }
+      : { ok: false, detail: "Add RESEND_API_KEY and EMAIL_FROM so customers can sign in with an emailed code." },
+  };
+  return NextResponse.json({ ...(await storageHealth()), signIn }, { headers: { "Cache-Control": "no-store" } });
 }

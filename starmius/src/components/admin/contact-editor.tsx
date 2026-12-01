@@ -1,6 +1,5 @@
 "use client";
 
-import { PHONE } from "@/data/contact";
 import type { InfoBlock, SiteSettings } from "@/lib/types";
 
 function BlockEditor({ title, value, onChange }: { title: string; value: InfoBlock | null; onChange: (v: InfoBlock | null) => void }) {
@@ -25,9 +24,9 @@ export function ContactEditor({ s, onChange }: { s: SiteSettings; onChange: (s: 
     <section className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
       <h3 className="font-display text-2xl font-medium sm:col-span-2">Contact details</h3>
       <div>
-        <label className="field-label" htmlFor="phone">Phone (fixed)</label>
-        <input id="phone" className="field opacity-70" value={PHONE} readOnly aria-readonly="true" />
-        <p className="mt-1 text-xs text-muted">The phone number cannot be changed from the dashboard.</p>
+        <label className="field-label" htmlFor="phone">Phone</label>
+        <input id="phone" type="tel" required className="field" value={s.phone} onChange={(e) => onChange({ ...s, phone: e.target.value })} autoComplete="off" placeholder="+234 806 000 0000" />
+        <p className="mt-1 text-xs text-muted">Shown in the footer and on the contact page, and used for tap-to-call. Orders still go to the WhatsApp link under Social links.</p>
       </div>
       <div>
         <label className="field-label" htmlFor="email">Email</label>

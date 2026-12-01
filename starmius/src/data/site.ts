@@ -93,9 +93,9 @@ export const site = {
 
   auth: {
     title: "Welcome",
-    intro: "Sign in, or continue as a guest. No account is needed to shop.",
+    intro: "Sign in to see all your orders in one place, or continue as a guest. No account is needed to shop.",
     guestLabel: "Continue as guest",
-    emailTitle: "Continue with email",
+    emailTitle: "Sign in with an emailed code",
     googleLabel: "Continue with Google",
   },
 

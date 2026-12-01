@@ -21,6 +21,7 @@ interface CatalogFile { categories: Category[]; products: Product[] }
 
 const seedSettings = (): SiteSettings => ({
   socials: seedSocials,
+  phone: PHONE,
   email: seedContact.channels.find((c) => c.id === "email")?.value ?? "",
   brandHandle: seedContact.brandHandle,
   address: seedContact.address,
@@ -73,7 +74,7 @@ export async function getContact(): Promise<Contact> {
   return {
     brandHandle: s.brandHandle,
     channels: [
-      { id: "phone", label: "Phone", value: PHONE, href: `tel:${PHONE}`, icon: "phone" },
+      ...(s.phone ? [{ id: "phone", label: "Phone", value: s.phone, href: `tel:${s.phone.replace(/[^\d+]/g, "")}`, icon: "phone" }] : []),
       ...(s.email ? [{ id: "email", label: "Email", value: s.email, href: `mailto:${s.email}`, icon: "mail" }] : []),
     ],
     address: s.address,

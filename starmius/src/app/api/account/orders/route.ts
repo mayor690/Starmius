@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 import { listOrdersByEmail } from "@/lib/orders";
-import { getSession } from "@/lib/session";
+import { getSession, verifiedEmail } from "@/lib/session";
 
 /**
- * Signed-in customers only. Returns the orders placed with the email address of a Google-verified account.
- * Email-only sign-in is not verified, so it never unlocks order history on the server.
+ * Signed-in customers only. Returns the orders placed with the customer's email address, but only once that address is
+ * proven: Google verified it, or the customer entered the code we emailed. Guests and older unchecked sign-ins get nothing.
  */
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function GET() {
   const s = await getSession();
-  if (!s || s.kind !== "google" || !s.email) return json({ error: "Sign in with Google to see all your orders." }, 401);
-  const orders = await listOrdersByEmail(s.email);
+  const email = verifiedEmail(s);
+  if (!email) return json({ error: "Sign in with Google or an emailed code to see all your orders." }, 401);
+  const orders = await listOrdersByEmail(email);
   return json({
     orders: orders.map((o) => ({
       ref: o.ref, at: o.at, method: o.method, payment: o.status, status: o.fulfilment.status, updatedAt: o.fulfilment.at,

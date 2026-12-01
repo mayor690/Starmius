@@ -22,14 +22,15 @@ const METHOD: Record<string, string> = { bank: "Bank transfer", paystack: "Card 
 /** Order history. Google sign-in shows every order made with that email. Everyone sees the orders made on this device. */
 export function MyOrders() {
   const { session, loading } = useAuth();
-  const google = session?.kind === "google";
+  // Google, or an email proven with a code. Older email sign-ins were never checked, so they only see this device.
+  const verified = session?.verified === true;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     const out = new Map<string, Row>();
     try {
-      if (google) {
+      if (verified) {
         const res = await fetch("/api/account/orders", { cache: "no-store" });
         const data = (await res.json().catch(() => ({}))) as { orders?: Mine[]; error?: string };
         if (!res.ok) throw new Error(data.error ?? "Could not load your orders.");
@@ -52,7 +53,7 @@ export function MyOrders() {
       setError(e instanceof Error ? e.message : "Could not load your orders.");
       setRows((cur) => cur ?? []);
     }
-  }, [google]);
+  }, [verified]);
 
   useEffect(() => { if (!loading) void load(); }, [loading, load]);
   // Keeps statuses fresh while the page is open.
@@ -71,9 +72,9 @@ export function MyOrders() {
     <section aria-labelledby="orders-title" className="mx-auto mt-24 max-w-2xl">
       <h2 id="orders-title" className="font-display text-4xl font-medium">My orders</h2>
       <p className="mt-3 text-sm leading-relaxed text-muted">
-        {google
-          ? "Every order made with your Google email, on any device."
-          : "Orders placed from this device. Sign in with Google to see your full history on any device."}
+        {verified
+          ? "Every order made with your verified email, on any device."
+          : "Orders placed from this device. Sign in with Google or an emailed code to see your full history on any device."}
       </p>
       {error && <p role="alert" className="mt-4 text-sm text-red-800">{error}</p>}
 

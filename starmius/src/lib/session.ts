@@ -7,6 +7,8 @@ export interface Session {
   name?: string;
   email?: string;
   picture?: string;
+  /** True once the email address is proven: Google checked it, or the customer entered the code we emailed. */
+  verified?: boolean;
   iat: number;
 }
 
@@ -49,7 +51,15 @@ export const toPublic = (s: Session): PublicSession => ({
   name: s.name,
   email: s.email,
   picture: s.picture,
+  verified: verifiedEmail(s) !== null,
 });
+
+/** The email address, only when it has been proven. Older email sign-ins were never checked, so they return null. */
+export function verifiedEmail(s: Pick<Session, "kind" | "email" | "verified"> | null): string | null {
+  if (!s?.email) return null;
+  if (s.kind === "google") return s.email;
+  return s.kind === "email" && s.verified === true ? s.email : null;
+}
 
 export async function getSession(): Promise<Session | null> {
   if (!process.env.AUTH_SECRET) return null;

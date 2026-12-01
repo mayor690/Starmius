@@ -1,4 +1,5 @@
 import { round2 } from "./format";
+import { PHONE } from "@/data/contact";
 import { placesFor } from "@/data/locations";
 import { payments, TOKENS } from "@/data/payments";
 import { addressProblem } from "./usdc";
@@ -192,6 +193,10 @@ export function parseSettings(raw: unknown): Result<SiteSettings> {
   const r = obj(raw);
   const email = clean(r.email, 160);
   if (!EMAIL.test(email)) return fail("Please enter a valid contact email.");
+  // The number customers call. Digits with an optional + at the start; spaces, dashes and brackets are allowed for reading.
+  const phone = r.phone === undefined ? PHONE : clean(r.phone, 30);
+  const phoneDigits = phone.replace(/\D/g, "");
+  if (!/^\+?[0-9][0-9\s\-()]*$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15) return fail("Enter a phone number with 7 to 15 digits, for example +234 806 000 0000.");
 
   if (!Array.isArray(r.socials) || r.socials.length > 20) return fail("Invalid social links.");
   const socials: SocialLink[] = [];
@@ -262,6 +267,6 @@ export function parseSettings(raw: unknown): Result<SiteSettings> {
 
   return {
     ok: true,
-    value: { paystackEnabled, bank, usdc, carouselSeconds, shipping: shipping.value, banners: banners.value, lowStockThreshold: threshold, socials, email, brandHandle: clean(r.brandHandle, 60), address: block(r.address), hours: block(r.hours) },
+    value: { phone, paystackEnabled, bank, usdc, carouselSeconds, shipping: shipping.value, banners: banners.value, lowStockThreshold: threshold, socials, email, brandHandle: clean(r.brandHandle, 60), address: block(r.address), hours: block(r.hours) },
   };
 }

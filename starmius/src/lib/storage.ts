@@ -47,6 +47,7 @@ const SCHEMAS = [
   "CREATE TABLE IF NOT EXISTS orders (ref TEXT PRIMARY KEY, day TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS bank_orders (ref TEXT PRIMARY KEY, at TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS bank_refs (key TEXT PRIMARY KEY, order_ref TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS login_codes (key TEXT PRIMARY KEY, code_hash TEXT NOT NULL, exp INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL)",
 ];
 
 /** The D1 database on Workers, or null when running with local files. Throws on Workers if the binding is missing. */

@@ -83,6 +83,8 @@ export interface InfoBlock {
 /** Owner-editable site details. The phone number is never stored; it is fixed in data/contact.ts. */
 export interface SiteSettings {
   socials: SocialLink[];
+  /** Shown on the contact page and in the footer. */
+  phone: string;
   email: string;
   brandHandle: string;
   address: InfoBlock | null;

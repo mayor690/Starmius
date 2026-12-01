@@ -1,6 +1,6 @@
 import type { ContactChannel } from "@/lib/types";
 
-/** Single source of truth for the phone number. Always shown exactly like this. Do not reformat. */
+/** Starting phone number. The owner can change it from the dashboard (Settings, Contact & social). */
 export const PHONE = "+2347066100892";
 
 export const contact = {
