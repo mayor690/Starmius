@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
+import { headers } from "next/headers";
 import { site } from "@/data/site";
 import { AuthProvider } from "@/components/auth-provider";
 import { CartProvider } from "@/components/cart-provider";
@@ -15,14 +16,39 @@ import "./globals.css";
 const display = Cormorant_Garamond({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-cormorant", display: "swap" });
 const sans = Jost({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-jost", display: "swap" });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: { default: `${site.name} ${site.descriptor} | ${site.tagline}`, template: `%s | ${site.name} ${site.descriptor}` },
-  description: site.description,
-  openGraph: { siteName: `${site.name} ${site.descriptor}`, locale: site.locale, type: "website", images: [site.ogImage] },
-};
+/**
+ * The address used for share links and share images. NEXT_PUBLIC_SITE_URL wins when it is set to the real site.
+ * Otherwise the address the visitor actually used is read from the request, so previews and custom domains just work.
+ */
+async function siteBase(): Promise<URL> {
+  const env = process.env.NEXT_PUBLIC_SITE_URL;
+  if (env && !/localhost|127\.0\.0\.1/.test(env)) return new URL(env);
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host) return new URL(site.url);
+  const proto = h.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https");
+  return new URL(`${proto}://${host}`);
+}
 
-export const viewport: Viewport = { themeColor: "#fdfbf7" };
+export async function generateMetadata(): Promise<Metadata> {
+  const name = `${site.name} ${site.descriptor}`;
+  const title = `${name} | ${site.tagline}`;
+  return {
+    metadataBase: await siteBase(),
+    title: { default: title, template: `%s | ${name}` },
+    description: site.description,
+    applicationName: name,
+    keywords: ["skincare", "face cream", "body cream", "beauty products", "Nigeria", "Starmius"],
+    manifest: "/manifest.webmanifest",
+    appleWebApp: { capable: true, title: site.name, statusBarStyle: "black-translucent" },
+    // The share picture comes from opengraph-image.png and twitter-image.png in this folder.
+    openGraph: { siteName: name, locale: site.locale, type: "website", title, description: site.description, url: "/" },
+    twitter: { card: "summary_large_image", title, description: site.description },
+  };
+}
+
+// Matches the dark header, so phone browsers colour their bar to suit.
+export const viewport: Viewport = { themeColor: "#141211", colorScheme: "light" };
 
 // Catalogue and contact details are edited by the owner at runtime, so pages render per request.
 export const dynamic = "force-dynamic";

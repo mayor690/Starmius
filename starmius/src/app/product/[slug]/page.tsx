@@ -14,7 +14,17 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const p = await getProduct(slug);
-  return p ? { title: p.name, description: p.tagline } : {};
+  if (!p) return {};
+  // A product with a picture shares that picture. Otherwise it inherits the Starmius share card.
+  const image = p.images[0];
+  return {
+    title: p.name,
+    description: p.tagline,
+    ...(image ? {
+      openGraph: { type: "website", title: p.name, description: p.tagline, images: [{ url: image, alt: p.name }] },
+      twitter: { card: "summary_large_image", title: p.name, description: p.tagline, images: [image] },
+    } : {}),
+  };
 }
 
 export default async function ProductPage({ params }: Props) {
