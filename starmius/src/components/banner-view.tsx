@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BANNER_TYPE_LABELS } from "@/lib/banners";
+import { BANNER_TYPE_LABELS, isSponsored } from "@/lib/banners";
 import type { Banner } from "@/lib/types";
 import { ImageCarousel } from "./image-carousel";
 
@@ -13,7 +13,7 @@ function Cta({ banner, className, onCta }: { banner: Banner; className: string; 
   if (!banner.ctaHref || !banner.ctaLabel) return null;
   const external = banner.ctaHref.startsWith("https://");
   return external ? (
-    <a href={banner.ctaHref} target="_blank" rel="noopener noreferrer sponsored" className={className} onClick={onCta}>{banner.ctaLabel}</a>
+    <a href={banner.ctaHref} target="_blank" rel={`noopener noreferrer${isSponsored(banner) ? " sponsored" : ""}`} className={className} onClick={onCta}>{banner.ctaLabel}</a>
   ) : (
     <Link href={banner.ctaHref} className={className} onClick={onCta}>{banner.ctaLabel}</Link>
   );
@@ -24,10 +24,13 @@ function Cta({ banner, className, onCta }: { banner: Banner; className: string; 
  * and the pop-up. `onCta` lets the pop-up close itself when its button is used.
  */
 export function BannerView({ banner, onCta }: { banner: Banner; onCta?: () => void }) {
-  const hasImage = Boolean(banner.image);
+  const sponsored = isSponsored(banner);
+  // In the header the picture is a small logo or thumbnail. Elsewhere it is the background.
+  const header = banner.placement === "top";
+  const hasImage = Boolean(banner.image) && !header;
   const t = hasImage ? TONES.charcoal : TONES[banner.tone];
-  const badge = banner.badge || (banner.advertiser ? "Sponsored" : BANNER_TYPE_LABELS[banner.type]);
-  const sponsor = banner.advertiser ? `Sponsored by ${banner.advertiser}` : "";
+  const badge = banner.badge || (sponsored ? "Sponsored" : BANNER_TYPE_LABELS[banner.type]);
+  const sponsor = sponsored && banner.advertiser ? `Sponsored by ${banner.advertiser}` : "";
   const badgeEl = (
     <span className={`inline-flex w-fit items-center px-3 py-1 text-[0.62rem] font-medium uppercase tracking-[0.3em] ${t.badge}`}>{badge}</span>
   );
@@ -36,8 +39,11 @@ export function BannerView({ banner, onCta }: { banner: Banner; onCta?: () => vo
   if (banner.placement === "top") {
     return (
       <div className={`${t.box} relative`} role="region" aria-label={`${badge}: ${banner.title}`}>
-        {hasImage && <div className="absolute inset-0 bg-cover bg-center opacity-40" style={{ backgroundImage: `url(${banner.image})` }} aria-hidden="true" />}
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1 px-6 py-2.5 text-center text-xs tracking-wider">
+          {banner.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={banner.image} alt="" className="size-7 shrink-0 object-cover" />
+          )}
           {badgeEl}
           <span className="font-medium">{banner.title}</span>
           {sponsor && <span className="hidden text-[0.62rem] uppercase tracking-[0.2em] opacity-70 md:inline">{sponsor}</span>}

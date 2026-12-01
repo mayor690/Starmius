@@ -1,14 +1,31 @@
-import type { Banner, BannerPlacement, BannerTone, BannerType } from "./types";
+import type { Banner, BannerDevice, BannerPlacement, BannerTone, BannerType, OverlayFrequency } from "./types";
 
 export const BANNER_TYPE_LABELS: Record<BannerType, string> = { ad: "Featured", promo: "Promo", hot_sale: "Hot sale" };
 export const BANNER_PLACEMENT_LABELS: Record<BannerPlacement, string> = {
-  top: "Top bar (every page)",
-  home: "Home page, under the hero",
-  shop: "Shop page, above the products",
-  popup: "Pop-up (dims the page, closes with X)",
+  top: "Header banner (every page)",
+  popup: "Overlay (homepage, dims the page)",
+  bottom: "Bottom banner (above the footer)",
+  home: "Home page card, under the hero",
+  shop: "Shop page card, above the products",
 };
+export const BANNER_DEVICE_LABELS: Record<BannerDevice, string> = { all: "Mobile and desktop", mobile: "Mobile only", desktop: "Desktop only" };
+export const OVERLAY_FREQUENCY_LABELS: Record<OverlayFrequency, string> = {
+  session: "Once per visit and after each sign-in",
+  "6h": "At most every 6 hours",
+  "12h": "At most every 12 hours",
+  "24h": "At most every 24 hours",
+  "3d": "At most every 3 days",
+  "7d": "At most every 7 days",
+};
+/** Hours to stay quiet after the visitor closes the overlay. "session" is handled separately (it lasts the browser visit). */
+export const OVERLAY_HOURS: Record<Exclude<OverlayFrequency, "session">, number> = { "6h": 6, "12h": 12, "24h": 24, "3d": 72, "7d": 168 };
+export const isOverlayFrequency = (v: unknown): v is OverlayFrequency => typeof v === "string" && v in OVERLAY_FREQUENCY_LABELS;
+
+/** A paid-for ad rather than your own promotion. */
+export const isSponsored = (b: Pick<Banner, "sponsored" | "advertiser">) => b.sponsored ?? Boolean(b.advertiser);
 export const BANNER_TONE_LABELS: Record<BannerTone, string> = { charcoal: "Charcoal", champagne: "Champagne", ivory: "Ivory" };
-export const MAX_BANNERS = 12;
+export const MAX_BANNERS = 24;
+export const HTML_AD_MAX = 8000;
 
 /** Today's date in Nigeria (UTC+1) as YYYY-MM-DD, so a sale ends at local midnight. */
 export const lagosToday = (now = new Date()) => new Date(now.getTime() + 3_600_000).toISOString().slice(0, 10);
@@ -47,6 +64,12 @@ const POPUP_SAMPLE: Banner = {
   ctaLabel: "Shop the sale", ctaHref: "/shop",
 };
 
+/** Bottom banner sample: an image ad. Needs a picture and the advertiser's link before it can be switched on. */
+export const BOTTOM_SAMPLE: Banner = {
+  id: "sample-bottom-sponsor", type: "ad", placement: "bottom", tone: "ivory", active: false, sponsored: true, mode: "image", device: "all",
+  title: "Your ad here", advertiser: "Example Advertiser", ctaHref: "https://example.com", heightPx: 90,
+};
+
 /** First-run samples, so the dashboard shows what each kind of banner looks like. Off until the owner switches them on. */
 export const SAMPLE_BANNERS: Banner[] = [
   { id: "sample-top-hot-sale", ...BANNER_TEMPLATES.hot_sale, placement: "top", title: "Hot sale on now", text: "Selected Starmius favourites for a limited time.", ctaLabel: "Shop the sale" },
@@ -54,4 +77,5 @@ export const SAMPLE_BANNERS: Banner[] = [
   { id: "sample-home-promo", ...BANNER_TEMPLATES.promo },
   { id: "sample-shop-ad", ...BANNER_TEMPLATES.ad },
   POPUP_SAMPLE,
+  BOTTOM_SAMPLE,
 ];

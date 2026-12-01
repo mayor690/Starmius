@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { adminApi } from "@/lib/admin-api";
 import type { SiteSettings } from "@/lib/types";
 import { BankEditor } from "./bank-editor";
-import { BannerEditor } from "./banner-editor";
 import { ContactEditor } from "./contact-editor";
 import { DisplayEditor } from "./display-editor";
 import { PaystackEditor } from "./paystack-editor";
@@ -15,14 +14,13 @@ import { StorageCheck } from "./storage-check";
 import { SubTabs, type TabDef } from "./sub-tabs";
 import { UsdcEditor } from "./usdc-editor";
 
-export type SettingsTab = "contact" | "payments" | "delivery" | "store" | "banners" | "team";
+export type SettingsTab = "contact" | "payments" | "delivery" | "store" | "team";
 
 const TABS: (TabDef<SettingsTab> & { hint: string })[] = [
   { id: "contact", label: "Contact & social", hint: "How customers reach you: email, address, opening hours and social links." },
   { id: "payments", label: "Payments", hint: "How customers can pay: card, bank transfer and crypto." },
   { id: "delivery", label: "Delivery", hint: "Delivery fees by state and by city or town." },
   { id: "store", label: "Stock & display", hint: "When to show low-stock labels, and how fast picture carousels move." },
-  { id: "banners", label: "Banners & ads", hint: "Promotions, sponsored ads and the pop-up." },
   { id: "team", label: "Team & system", hint: "Add staff and choose what each may do, see what they changed, and check that saving and uploads work." },
 ];
 export const isSettingsTab = (v: string): v is SettingsTab => TABS.some((t) => t.id === v);
@@ -89,7 +87,6 @@ export function SiteSettingsForm({ initial, paystackConfigured, tab, onTab }: {
         </>)}
         {tab === "delivery" && <ShippingEditor value={s.shipping} onChange={(shipping) => setS({ ...s, shipping })} />}
         {tab === "store" && <DisplayEditor s={s} onChange={setS} />}
-        {tab === "banners" && <BannerEditor value={s.banners} onChange={(banners) => setS({ ...s, banners })} />}
         {tab === "team" && (<>
           <StaffManager />
           <div className={divider}><StorageCheck /></div>

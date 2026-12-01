@@ -2,37 +2,53 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Banner } from "@/lib/types";
+import { OVERLAY_HOURS } from "@/lib/banners";
+import { OVERLAY_PREFIX } from "@/lib/overlay";
+import type { Banner, OverlayFrequency } from "@/lib/types";
 import { trackBanner } from "@/lib/track";
 import { BannerView } from "./banner-view";
-
-const HIDE_HOURS = 24;
-const QUIET_PAGES = ["/checkout", "/cart", "/account"];
 
 const fingerprint = (b: Banner) =>
   [b.id, b.title, b.text, b.image, (b.itemImages ?? []).join(","), b.ctaHref].join("|").split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
 
-/** Ad pop-up: dims the page and closes with X, Close, Esc or a click outside. Stays hidden for a day once closed. */
-export function BannerPopup({ banner }: { banner: Banner }) {
+/** Has this visitor closed it recently enough that it should stay hidden? */
+function recentlyClosed(key: string, frequency: OverlayFrequency): boolean {
+  try {
+    if (frequency === "session") return sessionStorage.getItem(key) !== null;
+    const at = Number(localStorage.getItem(key)) || 0;
+    return Date.now() - at < OVERLAY_HOURS[frequency] * 3_600_000;
+  } catch { return false; }
+}
+function markClosed(key: string, frequency: OverlayFrequency): void {
+  try {
+    if (frequency === "session") sessionStorage.setItem(key, "1");
+    else localStorage.setItem(key, String(Date.now()));
+  } catch { /* storage unavailable */ }
+}
+
+/**
+ * The homepage overlay: your own promotion on a dimmed page. It closes with X, Close, Esc or a click outside, and
+ * comes back according to the frequency chosen in the dashboard. Signing in makes it show again.
+ */
+export function BannerPopup({ banner, frequency }: { banner: Banner; frequency: OverlayFrequency }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const closeBtn = useRef<HTMLButtonElement>(null);
-  const key = `starmius:popup:${fingerprint(banner)}`;
-  const quiet = QUIET_PAGES.some((p) => pathname.startsWith(p));
+  const key = `${OVERLAY_PREFIX}${fingerprint(banner)}`;
+  // Homepage only.
+  const quiet = pathname !== "/";
 
   const close = useCallback(() => {
     setOpen(false);
-    try { localStorage.setItem(key, String(Date.now())); } catch { /* storage unavailable */ }
-  }, [key]);
+    markClosed(key, frequency);
+  }, [key, frequency]);
 
   useEffect(() => {
     if (quiet) { setOpen(false); return; }
-    let seen = 0;
-    try { seen = Number(localStorage.getItem(key)) || 0; } catch { /* storage unavailable */ }
-    if (Date.now() - seen < HIDE_HOURS * 3_600_000) return;
+    if (recentlyClosed(key, frequency)) return;
     const timer = window.setTimeout(() => setOpen(true), 1200);
     return () => window.clearTimeout(timer);
-  }, [key, quiet]);
+  }, [key, quiet, frequency]);
 
   useEffect(() => {
     if (!open) return;

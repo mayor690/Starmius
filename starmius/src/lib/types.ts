@@ -99,6 +99,9 @@ export interface SiteSettings {
   bank: BankSettings;
   /** Show the card payment option (Paystack). Switch off if Paystack is unavailable. */
   paystackEnabled: boolean;
+  /** Master switch for every banner, overlay and ad. Off hides them all without deleting anything. */
+  adsEnabled: boolean;
+  overlayFrequency: OverlayFrequency;
 }
 
 export interface Contact {
@@ -109,14 +112,17 @@ export interface Contact {
 }
 
 export type BannerType = "ad" | "promo" | "hot_sale";
-export type BannerPlacement = "top" | "home" | "shop" | "popup";
+export type BannerPlacement = "top" | "home" | "shop" | "popup" | "bottom";
+export type BannerDevice = "all" | "mobile" | "desktop";
+/** How often the homepage overlay may show again for the same visitor. */
+export type OverlayFrequency = "session" | "6h" | "12h" | "24h" | "3d" | "7d";
 export type BannerTone = "charcoal" | "champagne" | "ivory";
 
 /** An advert, promotion or hot sale shown on the storefront. Managed in the dashboard. */
 export interface Banner {
   id: string;
   type: BannerType;
-  /** top: slim bar above the header. home: large card under the hero. shop: card above the product grid. popup: dims the page until the visitor closes it. */
+  /** top: header bar (own promotion or sponsored). home / shop: cards in the page. popup: dims the homepage until closed (own only). bottom: ad above the footer, for sponsors. */
   placement: BannerPlacement;
   title: string;
   text?: string;
@@ -129,8 +135,20 @@ export interface Banner {
   image?: string;
   /** Optional item photos (for example a product), shown as a framed picture next to the text. Two to four become a carousel. */
   itemImages?: string[];
-  /** A business paying for this space. Shown to visitors as "Sponsored". */
+  /** True for a business paying for this space. Shown as "Sponsored". When unset, a banner with an advertiser counts as sponsored. */
+  sponsored?: boolean;
+  /** The business paying for this space. Shown to visitors as "Sponsored by ...". */
   advertiser?: string;
+  /** Bottom banner only: a picture with a link, or HTML ad code that runs in an isolated frame. */
+  mode?: "image" | "html";
+  /** Bottom banner, HTML mode: the embed code. Only the owner can add or change it. */
+  html?: string;
+  /** Bottom banner, HTML mode: frame height in pixels. */
+  heightPx?: number;
+  /** Bottom banner: which screens it shows on. */
+  device?: BannerDevice;
+  /** Bottom banner: stays pinned to the bottom of the screen, with a close button. */
+  sticky?: boolean;
   /** What the advertiser paid you (NGN). Only used for your Stats page. */
   adRevenueNGN?: number;
   tone: BannerTone;

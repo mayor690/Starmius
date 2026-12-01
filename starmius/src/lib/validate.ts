@@ -5,8 +5,8 @@ import { payments, TOKENS } from "@/data/payments";
 import { addressProblem } from "./usdc";
 import { NIGERIA_STATES, type ShippingConfig } from "./shipping";
 import { DEFAULT_LOW_STOCK, STOCK_STATUSES } from "./stock";
-import { BANNER_PLACEMENT_LABELS, BANNER_TONE_LABELS, BANNER_TYPE_LABELS, MAX_BANNERS } from "./banners";
-import type { Banner, BannerPlacement, BannerTone, BannerType, Category, Product, SiteSettings, SocialLink, StockStatus } from "./types";
+import { BANNER_DEVICE_LABELS, BANNER_PLACEMENT_LABELS, BANNER_TONE_LABELS, BANNER_TYPE_LABELS, HTML_AD_MAX, MAX_BANNERS, isOverlayFrequency } from "./banners";
+import type { Banner, BannerDevice, BannerPlacement, BannerTone, BannerType, Category, Product, SiteSettings, SocialLink, StockStatus } from "./types";
 
 /** Pure validators for everything the admin can write. Each returns the cleaned value or an error string. */
 
@@ -140,6 +140,12 @@ export function parseShipping(raw: unknown): Result<ShippingConfig> {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Checks every banner. The rules depend on where it shows:
+ * - overlay (popup): your own promotion only, never sponsored.
+ * - header (top): own or sponsored. A sponsored one needs the advertiser's name and a full https:// link.
+ * - bottom: a picture with a link, or HTML ad code (owner only, enforced by the caller), with device targeting.
+ */
 export function parseBanners(raw: unknown): Result<Banner[]> {
   if (!Array.isArray(raw) || raw.length > MAX_BANNERS) return fail(`You can have up to ${MAX_BANNERS} banners.`);
   const out: Banner[] = [];
@@ -169,21 +175,59 @@ export function parseBanners(raw: unknown): Result<Banner[]> {
     if ((startsAt && !DATE.test(startsAt)) || (endsAt && !DATE.test(endsAt))) return fail(`${title}: dates must be valid.`);
     if (startsAt && endsAt && endsAt < startsAt) return fail(`${title}: the end date is before the start date.`);
 
-    const advertiser = clean(b.advertiser, 60);
+    // Drafts can be saved unfinished. Everything a live ad needs is only checked while it is switched on.
+    const live = b.active === true;
+    const overlay = placement === "popup";
+    const advertiserIn = clean(b.advertiser, 60);
+    // Sponsored unless it is switched off. Older banners with an advertiser name count as sponsored.
+    const sponsored = overlay ? false : typeof b.sponsored === "boolean" ? b.sponsored : Boolean(advertiserIn);
+    const advertiser = sponsored ? advertiserIn : "";
+    if (live && sponsored && placement === "top" && (!advertiser || !/^https:\/\/\S+$/.test(ctaHref))) {
+      return fail(`${title}: a sponsored header banner needs the advertiser's name and a full https:// link.`);
+    }
     let adRevenueNGN: number | undefined;
-    if (b.adRevenueNGN !== undefined && b.adRevenueNGN !== null && String(b.adRevenueNGN).trim() !== "") {
+    if (sponsored && b.adRevenueNGN !== undefined && b.adRevenueNGN !== null && String(b.adRevenueNGN).trim() !== "") {
       adRevenueNGN = Number(b.adRevenueNGN);
       if (!Number.isInteger(adRevenueNGN) || adRevenueNGN < 0 || adRevenueNGN > 1_000_000_000) return fail(`${title}: the amount paid must be a whole number of naira.`);
     }
-    const text = clean(b.text, 200);
+
+    // Bottom banner extras.
+    let mode: "image" | "html" | undefined;
+    let html = "";
+    let heightPx: number | undefined;
+    let device: BannerDevice | undefined;
+    let sticky = false;
+    if (placement === "bottom") {
+      mode = b.mode === "html" ? "html" : "image";
+      device = typeof b.device === "string" && b.device in BANNER_DEVICE_LABELS ? (b.device as BannerDevice) : "all";
+      sticky = b.sticky === true;
+      if (mode === "html") {
+        html = (typeof b.html === "string" ? b.html : "").replace(/\u0000/g, "").trim();
+        if (live && html.length < 10) return fail(`${title}: paste the ad code, or switch to a picture.`);
+        if (html.length > HTML_AD_MAX) return fail(`${title}: the ad code is too long (up to ${HTML_AD_MAX} characters).`);
+        const h = Number(b.heightPx ?? 90);
+        if (!Number.isInteger(h) || h < 40 || h > 400) return fail(`${title}: the frame height must be between 40 and 400 pixels.`);
+        heightPx = h;
+      } else {
+        if (live && !image) return fail(`${title}: add the ad picture before switching it on.`);
+        if (live && !ctaHref) return fail(`${title}: add the link visitors go to when they tap the picture.`);
+        const h = Number(b.heightPx ?? 90);
+        heightPx = Number.isInteger(h) && h >= 40 && h <= 400 ? h : 90;
+      }
+    }
+
+    const text = overlay || placement !== "bottom" ? clean(b.text, 200) : "";
     const badge = clean(b.badge, 20);
     const ctaLabel = clean(b.ctaLabel, 30);
     out.push({
       id, type, placement, tone, title, active: b.active === true,
       ...(text ? { text } : {}), ...(badge ? { badge } : {}),
       ...(ctaLabel && ctaHref ? { ctaLabel } : {}), ...(ctaHref ? { ctaHref } : {}),
+      ...(sponsored ? { sponsored: true } : { sponsored: false }),
       ...(advertiser ? { advertiser } : {}), ...(adRevenueNGN ? { adRevenueNGN } : {}),
-      ...(image ? { image } : {}), ...(itemImages.length ? { itemImages } : {}), ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}),
+      ...(image ? { image } : {}), ...(itemImages.length && placement !== "bottom" && placement !== "top" ? { itemImages } : {}),
+      ...(mode ? { mode } : {}), ...(html ? { html } : {}), ...(heightPx ? { heightPx } : {}), ...(device ? { device } : {}), ...(sticky ? { sticky: true } : {}),
+      ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}),
     });
   }
   return { ok: true, value: out };
@@ -264,9 +308,11 @@ export function parseSettings(raw: unknown): Result<SiteSettings> {
   if (!shipping.ok) return fail(shipping.error);
   const banners = parseBanners(r.banners ?? []);
   if (!banners.ok) return fail(banners.error);
+  const adsEnabled = r.adsEnabled !== false;
+  const overlayFrequency = isOverlayFrequency(r.overlayFrequency) ? r.overlayFrequency : "24h";
 
   return {
     ok: true,
-    value: { phone, paystackEnabled, bank, usdc, carouselSeconds, shipping: shipping.value, banners: banners.value, lowStockThreshold: threshold, socials, email, brandHandle: clean(r.brandHandle, 60), address: block(r.address), hours: block(r.hours) },
+    value: { phone, adsEnabled, overlayFrequency, paystackEnabled, bank, usdc, carouselSeconds, shipping: shipping.value, banners: banners.value, lowStockThreshold: threshold, socials, email, brandHandle: clean(r.brandHandle, 60), address: block(r.address), hours: block(r.hours) },
   };
 }

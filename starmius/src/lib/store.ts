@@ -29,6 +29,8 @@ const seedSettings = (): SiteSettings => ({
   lowStockThreshold: DEFAULT_LOW_STOCK,
   shipping: { defaultNGN: site.shipping.flatNGN, defaultUSDC: site.shipping.flatUSDC, zones: [], cityRules: [] },
   banners: withDemoBanners(SAMPLE_BANNERS),
+  adsEnabled: true,
+  overlayFrequency: "24h",
   carouselSeconds: 5,
   usdc: seedUsdc(),
   paystackEnabled: true,
@@ -60,9 +62,15 @@ export async function getAllProducts(): Promise<Product[]> {
 }
 export const getCategories = async () => (await readCatalog()).categories;
 export const getSettings = readSettings;
-/** Banners for visitors. What an advertiser paid is private, so it never leaves the server on public pages. */
-export const getActiveBanners = async () =>
-  (await readSettings()).banners.filter((b) => isLive(b)).map(({ adRevenueNGN: _private, ...b }) => b);
+/**
+ * Banners for visitors, in priority order (the order they are listed in the dashboard). Nothing shows while the
+ * master ads switch is off. What an advertiser paid is private, so it never leaves the server on public pages.
+ */
+export const getActiveBanners = async () => {
+  const s = await readSettings();
+  return s.adsEnabled ? s.banners.filter((b) => isLive(b)).map(({ adRevenueNGN: _private, ...b }) => b) : [];
+};
+export const getOverlayFrequency = async () => (await readSettings()).overlayFrequency;
 export const getCarouselSeconds = async () => (await readSettings()).carouselSeconds;
 export const getUsdc = async () => (await readSettings()).usdc;
 /** Card payments show only when switched on in the dashboard and the Paystack key is set on the server. */

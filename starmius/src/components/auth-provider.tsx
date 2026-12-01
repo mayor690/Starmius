@@ -1,5 +1,6 @@
 "use client";
 
+import { clearOverlayMemory } from "@/lib/overlay";
 import { clearLocalAddresses } from "./use-address-book";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -64,6 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { res, data } = await post(`/api/auth/${action}`, body);
     if (!res || !res.ok || !data.session) return { ok: false, error: data.error ?? "Something went wrong." };
     setSession(data.session);
+    // A fresh sign-in shows the homepage overlay again.
+    if (data.session.kind !== "guest") clearOverlayMemory();
     return { ok: true };
   }, []);
 
@@ -76,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { res, data } = await post("/api/auth/email-verify", { email, code, name });
     if (!res || !res.ok || !data.session) return { ok: false, error: data.error ?? "That code did not work." };
     setSession(data.session);
+    clearOverlayMemory();
     return { ok: true };
   }, []);
 

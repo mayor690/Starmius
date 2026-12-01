@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { adminApi } from "@/lib/admin-api";
 import type { Perm } from "@/lib/perms";
 import type { Banner, Category, Product, SiteSettings } from "@/lib/types";
-import { BannerManager } from "./banner-manager";
+import { AdsManager, type AdsState } from "./ads-manager";
 import { CategoryManager } from "./category-manager";
 import { OrdersPanel } from "./orders-panel";
 import { ProductManager } from "./product-manager";
@@ -17,10 +17,10 @@ type Section = "orders" | "catalogue" | "banners" | "stats" | "settings";
 type CatalogueTab = "products" | "categories";
 
 /** Owner sees all of these. Staff see only the ones their permissions allow. Stats and Settings are owner-only. */
-const SECTIONS: (TabDef<Section> & { perm?: Perm; ownerOnly?: boolean; staffOnly?: boolean })[] = [
+const SECTIONS: (TabDef<Section> & { perm?: Perm; ownerOnly?: boolean })[] = [
   { id: "orders", label: "Orders", perm: "orders" },
   { id: "catalogue", label: "Catalogue", perm: "catalogue" },
-  { id: "banners", label: "Banners & ads", perm: "banners", staffOnly: true },
+  { id: "banners", label: "Ads", perm: "banners" },
   { id: "stats", label: "Stats", ownerOnly: true },
   { id: "settings", label: "Settings", ownerOnly: true },
 ];
@@ -38,13 +38,13 @@ function Pane({ active, seen, children }: { active: boolean; seen: boolean; chil
   return <div hidden={!active}>{children}</div>;
 }
 
-export function AdminApp({ role, perms, who, initialProducts, initialCategories, initialSettings, initialBanners, paystackConfigured }: {
+export function AdminApp({ role, perms, who, initialProducts, initialCategories, initialSettings, initialBanners, initialAds, paystackConfigured }: {
   role: "owner" | "staff"; perms: Perm[]; who: string; initialProducts: Product[]; initialCategories: Category[]; initialSettings: SiteSettings | null;
-  initialBanners: Banner[]; paystackConfigured: boolean;
+  initialBanners: Banner[]; initialAds: AdsState; paystackConfigured: boolean;
 }) {
   const router = useRouter();
   const owner = role === "owner";
-  const sections = SECTIONS.filter((t) => (owner ? !t.staffOnly : !t.ownerOnly && t.perm && perms.includes(t.perm)));
+  const sections = SECTIONS.filter((t) => (owner ? true : !t.ownerOnly && t.perm && perms.includes(t.perm)));
   const allowed = new Set(sections.map((t) => t.id));
   const first: Section = sections[0]?.id ?? "orders";
   const [section, setSectionState] = useState<Section>(first);
@@ -121,7 +121,7 @@ export function AdminApp({ role, perms, who, initialProducts, initialCategories,
           </Pane>
         )}
         {allowed.has("banners") && (
-          <Pane active={section === "banners"} seen={seen.has("banners")}><BannerManager initial={initialBanners} /></Pane>
+          <Pane active={section === "banners"} seen={seen.has("banners")}><AdsManager initialBanners={initialBanners} initialAds={initialAds} owner={owner} /></Pane>
         )}
         {owner && <Pane active={section === "stats"} seen={seen.has("stats")}><StatsPanel /></Pane>}
         {owner && initialSettings && (

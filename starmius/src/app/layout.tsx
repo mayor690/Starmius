@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <HideOnAdmin><BannerSlot placement="top" /><Header /></HideOnAdmin>
               <HideOnAdmin><BannerSlot placement="popup" /></HideOnAdmin>
               <main>{children}</main>
-              <HideOnAdmin><Footer /></HideOnAdmin>
+              <HideOnAdmin><BannerSlot placement="bottom" /><Footer /></HideOnAdmin>
             </CartProvider>
           </CatalogProvider>
         </AuthProvider>
