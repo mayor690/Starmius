@@ -58,5 +58,5 @@ function hash(id: string): number {
 /** One fixed tone per category id. Pure hash, so adding, removing or
  *  reordering categories never changes another category's colour. */
 export function toneFor(id: string): CategoryTone {
-  return CATEGORY_TONES[hash(id) % CATEGORY_TONES.length] ?? CATEGORY_TONES[0];
+  return CATEGORY_TONES[hash(id) % CATEGORY_TONES.length] as CategoryTone;
 }
