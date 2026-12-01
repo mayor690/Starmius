@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { CopyButton } from "@/components/copy-button";
+import { ItemThumbs } from "@/components/item-thumbs";
 import { methodLabel, notifyLink, receivedLabel, STATUS_LABEL, totalLabel } from "@/lib/order-labels";
 import type { Fulfilment, Order } from "@/lib/orders";
 
@@ -44,7 +45,10 @@ export function OrderCard({ order: o, owner, onChange, onMatch, onCancel }: {
       </div>
 
       <p className="mt-3 text-sm">{o.customer.fullName} &middot; {o.customer.phone} &middot; {o.customer.city}, {o.customer.state}</p>
-      <p className="mt-1 text-xs text-muted">{o.items.map((i) => `${i.name} x ${i.qty}`).join(", ")}</p>
+      <div className="mt-3 flex items-center gap-3">
+        <ItemThumbs items={o.items} size={52} max={5} />
+        <p className="min-w-0 text-xs leading-snug text-muted">{o.items.map((i) => `${i.name} x ${i.qty}`).join(", ")}</p>
+      </div>
       {(o.senderName || o.customerRef) && (
         <p className="mt-1 break-all text-xs text-muted">{o.senderName ? `Paid from: ${o.senderName}. ` : ""}{o.customerRef ? `${o.method === "bank" ? "Customer's reference" : "Customer's transaction"}: ${o.customerRef}` : ""}</p>
       )}

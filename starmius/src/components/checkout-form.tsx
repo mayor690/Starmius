@@ -17,6 +17,9 @@ import { useAuth } from "./auth-provider";
 import { useCart } from "./cart-provider";
 import { useCatalog } from "./catalog-provider";
 import { BankPanel } from "./bank-panel";
+import { CryptoPanel } from "./crypto-panel";
+import { Thumb } from "./item-thumbs";
+import { PaymentMethods } from "./payment-methods";
 import { CityField } from "./city-field";
 import { OrderTotals } from "./order-totals";
 
@@ -78,6 +81,12 @@ export function CheckoutForm() {
   const tokenInfo = chain && token ? chain.tokens[token] : undefined;
   const address = chain ? (chain.family === "evm" ? usdc.evmAddress : usdc.solanaAddress) : "";
   const addressReady = address !== "" && !addressProblem(chain?.family ?? "evm", address);
+
+  // Which networks work for each token, shown as little icons on the payment cards.
+  const netsByMethod = useMemo(() => {
+    const ok = (t: Token) => payments.crypto.chains.filter((c) => c.enabled && c.tokens[t] && !usdc.disabledChains.includes(c.id)).map((c) => c.id);
+    return { usdc: ok("USDC"), usdt: ok("USDT") };
+  }, [usdc.disabledChains]);
 
   if (!hydrated) return <p className="py-24 text-center text-muted">Loading</p>;
   if (!priced.items.length) {
@@ -195,16 +204,11 @@ export function CheckoutForm() {
         </section>
 
         <section aria-labelledby="payment" className="flex flex-col gap-6">
-          <h2 id="payment" className="eyebrow">Payment</h2>
-          <div className="grid gap-4 sm:grid-cols-2" role="radiogroup" aria-labelledby="payment">
-            {methods.map((m) => (
-              <label key={m.id} className={`cursor-pointer border p-5 transition-colors ${method === m.id ? "border-champagne-600 bg-ivory-100" : "border-champagne-300/60 hover:border-champagne-500"}`}>
-                <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => { setMethod(m.id); setError(""); }} className="sr-only" />
-                <span className="block font-display text-xl">{m.label}</span>
-                <span className="mt-1 block text-xs tracking-wider text-muted">{m.description}</span>
-              </label>
-            ))}
+          <div>
+            <h2 id="payment" className="eyebrow">Payment</h2>
+            <p className="mt-2 text-sm text-muted">Choose what suits you. Every order gets a reference you can track.</p>
           </div>
+          <PaymentMethods methods={methods} value={method} onChange={(id) => { setMethod(id as typeof method); setError(""); }} chains={netsByMethod} />
 
           {method === "bank" && (
             <BankPanel bank={bank} reference={orderRef} totalNGN={priced.totalNGN} shippingKnown={priced.shippingKnown} steps={checkoutConfig.bankSteps}
@@ -212,42 +216,21 @@ export function CheckoutForm() {
           )}
 
           {token && (
-            <div className="flex flex-col gap-6 border border-champagne-300/50 bg-ivory-100/60 p-6">
-              <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted">
-                {checkoutConfig.usdcSteps.map((s) => <li key={s}>{s}</li>)}
-              </ol>
-              <div>
-                <label htmlFor="chain" className="field-label">Chain</label>
-                <select id="chain" className="field" value={chain?.id ?? ""} onChange={(e) => setChainId(e.target.value)}>
-                  {chains.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <p className="field-label">Amount</p>
-                <p className="mt-1 font-display text-2xl">{formatToken(priced.totalUSDC, token)}</p>
-                {!priced.shippingKnown && <p className="mt-1 text-xs text-muted">Select your state above to add delivery to this amount.</p>}
-              </div>
-              <div>
-                <p className="field-label">Send to</p>
-                {addressReady ? (
-                  <div className="mt-2 flex items-start gap-3">
-                    <code className="break-all text-sm">{address}</code>
-                    <button type="button" className="shrink-0 text-xs uppercase tracking-[0.2em] text-champagne-700 underline underline-offset-4"
-                      onClick={() => { void navigator.clipboard.writeText(address).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }); }}>
-                      {copied ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                ) : (
-                  <p className="mt-2 text-sm text-muted">This chain is not available right now.</p>
-                )}
-                {chain && addressReady && <p className="mt-2 break-all text-xs text-muted">{token} token: {tokenInfo?.contract}</p>}
-              </div>
-              <div>
-                <label htmlFor="hash" className="field-label">Transaction hash</label>
-                <input id="hash" className="field" value={hash} onChange={(e) => setHash(e.target.value)} autoComplete="off" spellCheck={false} />
-              </div>
-            </div>
+            <CryptoPanel
+              token={token} chains={chains} chain={chain} onChain={setChainId} amount={formatToken(priced.totalUSDC, token)} shippingKnown={priced.shippingKnown}
+              address={address} addressReady={addressReady} tokenContract={tokenInfo?.contract} hash={hash} onHash={setHash}
+            />
           )}
+
+          <ul className="grid gap-3 text-xs text-muted sm:grid-cols-3" aria-label="Why you can order with confidence">
+            {[
+              ["Every order is tracked", "Follow it from payment to delivery."],
+              ["Confirmed by people", "We check each payment before we pack."],
+              ["Talk to us any time", "Your order details go straight to our WhatsApp."],
+            ].map(([t, d]) => (
+              <li key={t} className="border-t border-champagne-500/60 pt-3"><span className="block font-medium text-ink">{t}</span>{d}</li>
+            ))}
+          </ul>
         </section>
       </div>
 
@@ -255,7 +238,10 @@ export function CheckoutForm() {
         <h2 className="eyebrow mb-6">Summary</h2>
         <ul className="mb-8 flex flex-col gap-3 text-sm">
           {priced.items.map((i) => (
-            <li key={i.product.slug} className="flex justify-between gap-4"><span>{i.product.name} x {i.qty}</span></li>
+            <li key={i.product.slug} className="flex items-center gap-4">
+              <Thumb item={{ name: i.product.name, qty: i.qty, image: i.product.images[0] }} size={52} />
+              <span className="min-w-0 flex-1 leading-snug">{i.product.name}<span className="block text-xs text-muted">Qty {i.qty}</span></span>
+            </li>
           ))}
         </ul>
         <OrderTotals priced={priced} />

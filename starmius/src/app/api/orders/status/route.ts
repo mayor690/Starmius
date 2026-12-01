@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { clientIp } from "@/lib/admin-auth";
-import { publicStatus } from "@/lib/orders";
+import { pictureBySlug } from "@/lib/order-images";
+import { publicStatus, type PublicStatus } from "@/lib/orders";
 
 /** Public. Tells a customer where their order is. Only the status comes back, never personal details. */
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const REF = /^[A-Za-z0-9_-]{6,64}$/;
+/** Adds each item's picture and drops internal ids. */
+function shape(s: PublicStatus, pic: (slug: string) => string | undefined) {
+  return { ...s, items: s.items.map((i) => ({ name: i.name, qty: i.qty, image: pic(i.slug) })) };
+}
+
 const hits = new Map<string, { n: number; start: number }>();
 
 function limited(ip: string): boolean {
@@ -29,11 +35,12 @@ export async function GET(req: Request) {
   if (many) {
     const refs = [...new Set(many.split(",").map((r) => r.trim()).filter((r) => REF.test(r)))].slice(0, 20);
     const found = await Promise.all(refs.map(async (r) => (await publicStatus(r)) ?? (await publicStatus(r.toUpperCase()))));
-    return json({ orders: found.filter((o) => o !== null) });
+    const pic = await pictureBySlug();
+    return json({ orders: found.filter((o) => o !== null).map((o) => shape(o, pic)) });
   }
 
   const ref = (params.get("ref") ?? "").trim();
   if (!REF.test(ref)) return json({ error: "Enter the order reference from your confirmation." }, 400);
   const s = (await publicStatus(ref)) ?? (await publicStatus(ref.toUpperCase()));
-  return s ? json({ order: s }) : json({ error: "We could not find that order yet. If you just paid, wait a moment and try again." }, 404);
+  return s ? json({ order: shape(s, await pictureBySlug()) }) : json({ error: "We could not find that order yet. If you just paid, wait a moment and try again." }, 404);
 }

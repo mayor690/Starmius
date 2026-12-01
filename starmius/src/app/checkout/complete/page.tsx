@@ -88,6 +88,11 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-8 px-6 py-32 text-center">
       {outcome !== "failure" && <ClearCart />}
+      <span aria-hidden="true" className="grid size-16 place-items-center rounded-full border border-champagne-500 bg-ivory-100 text-champagne-700 shadow-[0_14px_30px_-18px_rgba(107,79,42,0.7)]">
+        {outcome === "failure"
+          ? <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M7 7l10 10M17 7 7 17" /></svg>
+          : <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.500 10 17.500 19 7" /></svg>}
+      </span>
       <h1 className="gold-text font-display text-5xl font-medium">{copy.title}</h1>
       <span className="h-px w-12 bg-champagne-500" aria-hidden="true" />
       <p className="leading-relaxed text-muted">{copy.body}</p>

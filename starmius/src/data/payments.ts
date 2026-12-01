@@ -26,10 +26,10 @@ export interface PaymentMethod {
 
 export const payments = {
   methods: [
-    { id: "naira", label: "Pay in Naira", description: "Card or USSD, confirmed instantly", enabled: true },
-    { id: "bank", label: "Bank transfer", description: "Transfer from any bank app, then confirm on WhatsApp", enabled: true },
-    { id: "usdc", label: "Pay with USDC", description: "Send USDC on your preferred chain", enabled: true },
-    { id: "usdt", label: "Pay with USDT", description: "Send USDT on your preferred chain", enabled: true },
+    { id: "naira", label: "Card or USSD", description: "Pay in Naira with Paystack. Confirmed the moment it goes through.", enabled: true },
+    { id: "bank", label: "Bank transfer", description: "Send from any bank app, then confirm on WhatsApp.", enabled: true },
+    { id: "usdc", label: "USDC", description: "Digital dollars. Send on the network you prefer.", enabled: true },
+    { id: "usdt", label: "USDT", description: "Tether dollars. Send on the network you prefer.", enabled: true },
   ] satisfies PaymentMethod[],
 
   crypto: {

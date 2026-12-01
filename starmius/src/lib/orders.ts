@@ -12,7 +12,7 @@ export type Fulfilment = "pending" | "confirmed" | "packing" | "shipped" | "read
 /** Statuses the team can set on an order that has been paid. */
 export const SETTABLE: Fulfilment[] = ["confirmed", "packing", "shipped", "ready_for_pickup", "delivered"];
 
-export interface OrderItem { slug: string; name: string; qty: number; lineNGN: number; lineUSD?: number }
+export interface OrderItem { slug: string; name: string; qty: number; lineNGN: number; lineUSD?: number; /** Filled in when sent to a screen. Not stored. */ image?: string }
 export interface Order {
   ref: string;
   at: string;
@@ -125,7 +125,7 @@ export async function listOrdersByEmail(email: string, limit = 100): Promise<Ord
 }
 
 /** What a customer may see about their own order. No personal details. */
-export interface PublicStatus { ref: string; method: OrderMethod; payment: Order["status"]; status: Fulfilment; at: string; paidAt?: string; updatedAt: string; note?: string }
+export interface PublicStatus { ref: string; method: OrderMethod; payment: Order["status"]; status: Fulfilment; at: string; paidAt?: string; updatedAt: string; note?: string; items: { slug: string; name: string; qty: number }[] }
 
 export async function publicStatus(ref: string): Promise<PublicStatus | null> {
   const o = await getOrder(ref);
@@ -133,6 +133,7 @@ export async function publicStatus(ref: string): Promise<PublicStatus | null> {
   return {
     ref: o.ref, method: o.method, payment: o.status, status: o.fulfilment.status, at: o.at,
     ...(o.paid ? { paidAt: o.paid.at } : {}), updatedAt: o.fulfilment.at, ...(o.fulfilment.note ? { note: o.fulfilment.note } : {}),
+    items: o.items.map((i) => ({ slug: i.slug, name: i.name, qty: i.qty })),
   };
 }
 

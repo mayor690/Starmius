@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { rememberOrder } from "@/lib/my-orders";
+import { useCatalog } from "./catalog-provider";
+import { ItemThumbs } from "./item-thumbs";
 import type { Fulfilment } from "@/lib/orders";
 
-interface Status { ref: string; method: string; payment: "pending" | "paid" | "cancelled"; status: Fulfilment; at: string; paidAt?: string; updatedAt: string; note?: string }
+interface Status { ref: string; method: string; payment: "pending" | "paid" | "cancelled"; status: Fulfilment; at: string; paidAt?: string; updatedAt: string; note?: string; items?: { name: string; qty: number; image?: string }[] }
 
 const STEPS = ["Order received", "Payment confirmed", "Preparing your order", "On its way", "Delivered"];
 
@@ -37,6 +39,7 @@ export function OrderStatus({ reference }: { reference: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [message, setMessage] = useState("");
   const [checked, setChecked] = useState<Date | null>(null);
+  const { whatsappBase } = useCatalog();
 
   const load = useCallback(async () => {
     try {
@@ -62,6 +65,7 @@ export function OrderStatus({ reference }: { reference: string }) {
   if (!status) {
     return (
       <div className="w-full text-center text-sm text-muted" role="status">
+        {!message && <div className="mx-auto mb-5 h-28 max-w-md animate-pulse border border-champagne-300/40 bg-ivory-100 motion-reduce:animate-none" aria-hidden="true" />}
         <p>{message || "Checking your order"}</p>
         <button type="button" className="mt-4 text-xs font-medium uppercase tracking-[0.2em] text-champagne-700 underline underline-offset-4" onClick={() => void load()}>Check again</button>
       </div>
@@ -78,6 +82,13 @@ export function OrderStatus({ reference }: { reference: string }) {
         <p className="mt-2 text-sm leading-relaxed text-muted">{head.body}</p>
         {status.note && <p className="mt-4 border-l-2 border-champagne-500 pl-4 text-sm">{status.note}</p>}
       </div>
+
+      {status.items && status.items.length > 0 && (
+        <div className="mt-6 flex items-center gap-4 border-y border-champagne-300/40 py-4">
+          <ItemThumbs items={status.items} size={60} />
+          <p className="min-w-0 text-sm leading-snug text-muted">{status.items.map((i) => `${i.name}${i.qty > 1 ? ` x ${i.qty}` : ""}`).join(", ")}</p>
+        </div>
+      )}
 
       {at >= 0 && (
         <ol className="mt-8 flex flex-col">
@@ -109,6 +120,16 @@ export function OrderStatus({ reference }: { reference: string }) {
             );
           })}
         </ol>
+      )}
+
+      {whatsappBase && (
+        <a
+          href={`${whatsappBase}?text=${encodeURIComponent(`Hello Starmius, I have a question about order ${status.ref}.`)}`}
+          target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex min-h-11 items-center text-xs font-medium uppercase tracking-[0.2em] text-champagne-700 underline underline-offset-4"
+        >
+          Question about this order? Message us on WhatsApp
+        </a>
       )}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">

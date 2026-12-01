@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession, requireAdmin } from "@/lib/admin-auth";
+import { pictureBySlug } from "@/lib/order-images";
 import { cancelOrder, listOrders, markReceived, setFulfilment, SETTABLE, type Fulfilment } from "@/lib/orders";
 import { recordPaidOrder } from "@/lib/stats";
 
@@ -9,7 +10,8 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 export async function GET(req: Request) {
   const denied = await requireAdmin(req, "any");
   if (denied) return denied;
-  return json({ orders: await listOrders() });
+  const [orders, pic] = await Promise.all([listOrders(), pictureBySlug()]);
+  return json({ orders: orders.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, image: pic(i.slug) })) })) });
 }
 
 interface Body { action?: unknown; ref?: unknown; reference?: unknown; received?: unknown; force?: unknown; status?: unknown; note?: unknown }

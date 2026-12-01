@@ -7,13 +7,14 @@ import { getRemembered } from "@/lib/my-orders";
 import { STATUS_LABEL } from "@/lib/order-labels";
 import type { Fulfilment } from "@/lib/orders";
 import { useAuth } from "./auth-provider";
+import { ItemThumbs } from "./item-thumbs";
 
 interface Row {
   ref: string; at: string; status: Fulfilment; payment: "pending" | "paid" | "cancelled"; method: string;
-  items?: { name: string; qty: number }[]; total?: string; note?: string;
+  items?: { name: string; qty: number; image?: string }[]; total?: string; note?: string;
 }
-interface Mine { ref: string; at: string; method: string; payment: Row["payment"]; status: Fulfilment; note?: string; token?: "USDC" | "USDT"; amountNGN: number; amountUSD?: number; items: { name: string; qty: number }[] }
-interface Pub { ref: string; at: string; method: string; payment: Row["payment"]; status: Fulfilment; note?: string }
+interface Mine { ref: string; at: string; method: string; payment: Row["payment"]; status: Fulfilment; note?: string; token?: "USDC" | "USDT"; amountNGN: number; amountUSD?: number; items: { name: string; qty: number; image?: string }[] }
+interface Pub { ref: string; at: string; method: string; payment: Row["payment"]; status: Fulfilment; note?: string; items?: { name: string; qty: number; image?: string }[] }
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium" });
 const open = (r: Row) => r.status !== "delivered" && r.status !== "cancelled";
@@ -45,7 +46,7 @@ export function MyOrders() {
       if (device.length) {
         const res = await fetch(`/api/orders/status?refs=${encodeURIComponent(device.join(","))}`, { cache: "no-store" });
         const data = (await res.json().catch(() => ({}))) as { orders?: Pub[] };
-        for (const o of data.orders ?? []) out.set(o.ref, { ref: o.ref, at: o.at, status: o.status, payment: o.payment, method: o.method, note: o.note });
+        for (const o of data.orders ?? []) out.set(o.ref, { ref: o.ref, at: o.at, status: o.status, payment: o.payment, method: o.method, note: o.note, items: o.items });
       }
       setRows([...out.values()].sort((a, b) => b.at.localeCompare(a.at)));
       setError("");
@@ -66,7 +67,16 @@ export function MyOrders() {
   const active = useMemo(() => (rows ?? []).filter(open), [rows]);
   const past = useMemo(() => (rows ?? []).filter((r) => !open(r)), [rows]);
 
-  if (loading || rows === null) return <p className="mt-20 text-center text-sm text-muted">Loading your orders</p>;
+  if (loading || rows === null) {
+    return (
+      <section aria-label="My orders" aria-busy="true" className="mx-auto mt-24 max-w-2xl">
+        <div className="h-9 w-48 animate-pulse bg-ivory-200 motion-reduce:animate-none" />
+        <div className="mt-8 flex flex-col gap-4">
+          {[0, 1].map((n) => <div key={n} className="h-36 animate-pulse border border-champagne-300/40 bg-ivory-100 motion-reduce:animate-none" />)}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="orders-title" className="mx-auto mt-24 max-w-2xl">
@@ -110,7 +120,12 @@ function Group({ title, rows }: { title: string; rows: Row[] }) {
                 : r.status === "cancelled" ? "border-red-800/40 text-red-900"
                 : "border-champagne-500 text-champagne-700"}`}>{STATUS_LABEL[r.status]}</span>
             </div>
-            {r.items && <p className="mt-3 text-sm text-muted">{r.items.map((i) => `${i.name} x ${i.qty}`).join(", ")}</p>}
+            {r.items && r.items.length > 0 && (
+              <div className="mt-4 flex items-center gap-4">
+                <ItemThumbs items={r.items} size={56} />
+                <p className="min-w-0 text-sm leading-snug text-muted">{r.items.map((i) => `${i.name}${i.qty > 1 ? ` x ${i.qty}` : ""}`).join(", ")}</p>
+              </div>
+            )}
             {r.note && <p className="mt-2 border-l-2 border-champagne-500 pl-3 text-sm">{r.note}</p>}
             <div className="mt-4 flex items-center justify-between gap-4">
               {r.total ? <p className="font-display text-xl tabular-nums">{r.total}</p> : <span />}
