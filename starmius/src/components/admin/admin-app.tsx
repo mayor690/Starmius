@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import type { Category, Product, SiteSettings } from "@/lib/types";
-import { BankTransfers } from "./bank-transfers";
+import { OrdersPanel } from "./orders-panel";
 import { CategoryManager } from "./category-manager";
 import { ProductManager } from "./product-manager";
 import { SiteSettingsForm } from "./site-settings-form";
@@ -14,7 +14,7 @@ type Tab = "products" | "categories" | "bank" | "stats" | "site";
 const TABS: { id: Tab; label: string }[] = [
   { id: "products", label: "Products" },
   { id: "categories", label: "Categories" },
-  { id: "bank", label: "Bank transfers" },
+  { id: "bank", label: "Orders" },
   { id: "stats", label: "Stats" },
   { id: "site", label: "Settings" },
 ];
@@ -30,7 +30,7 @@ export function AdminApp({ role, who, initialProducts, initialCategories, initia
   const [categories, setCategories] = useState(initialCategories);
   const [pendingBank, setPendingBank] = useState(0);
   // Show the waiting count on the tab from the start, so a new transfer is noticed.
-  useEffect(() => { adminApi<{ orders: { status: string }[] }>("/api/admin/bank", "GET").then((r) => setPendingBank(r.orders.filter((o) => o.status === "pending").length)).catch(() => undefined); }, []);
+  useEffect(() => { adminApi<{ orders: { status: string }[] }>("/api/admin/orders", "GET").then((r) => setPendingBank(r.orders.filter((o) => o.status === "pending").length)).catch(() => undefined); }, []);
 
   async function signOut() {
     await adminApi("/api/admin/session", "DELETE").catch(() => undefined);
@@ -63,7 +63,7 @@ export function AdminApp({ role, who, initialProducts, initialCategories, initia
       <div className="mt-10">
         {tab === "products" && <ProductManager products={products} categories={categories} onChange={setProducts} />}
         {tab === "categories" && <CategoryManager categories={categories} products={products} onChange={setCategories} />}
-        {tab === "bank" && <BankTransfers onPending={setPendingBank} owner={owner} />}
+        {tab === "bank" && <OrdersPanel onPending={setPendingBank} owner={owner} />}
         {tab === "stats" && <StatsPanel />}
         {tab === "site" && owner && initialSettings && <SiteSettingsForm initial={initialSettings} paystackConfigured={paystackConfigured} />}
       </div>

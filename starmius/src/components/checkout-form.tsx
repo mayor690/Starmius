@@ -54,7 +54,7 @@ export function CheckoutForm() {
   const [chainId, setChainId] = useState("");
   const [hash, setHash] = useState("");
   // The order reference goes in the transfer narration, so it is fixed before the customer pays.
-  const [bankRef] = useState(newOrderRef);
+  const [orderRef] = useState(newOrderRef);
   const [senderName, setSenderName] = useState("");
   const [transferRef, setTransferRef] = useState("");
   const [error, setError] = useState("");
@@ -108,38 +108,51 @@ export function CheckoutForm() {
     }
   }
 
-  async function confirmBank() {
+  /** Saves the order on the server, then opens WhatsApp with a message built from the server's own amounts. */
+  async function confirmOffline(kind: "bank" | "crypto") {
     if (!priced.shippingKnown) { setError("Please select your state so delivery can be added."); return; }
     if (!whatsappBase) { setError("WhatsApp contact is not configured."); return; }
+    if (kind === "crypto") {
+      if (!chain || !token || !addressReady) { setError("Crypto payment is not available right now."); return; }
+      const valid = chain.family === "evm" ? EVM_HASH.test(hash.trim()) : SOL_SIG.test(hash.trim());
+      if (!valid) { setError("Please paste a valid transaction hash for the selected chain."); return; }
+    }
     setBusy(true);
     // Open the WhatsApp tab now, while the tap still counts, and fill it in once the order is saved.
     const tab = window.open("about:blank", "_blank");
     if (tab) tab.opener = null;
     try {
-      const res = await fetch("/api/bank/orders", {
+      const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ref: bankRef, items: lines, customer: values, senderName, transferRef }),
+        body: JSON.stringify({
+          method: kind === "bank" ? "bank" : method, ref: orderRef, items: lines, customer: values,
+          ...(kind === "bank" ? { senderName, transferRef } : { chainId: chain?.id, txHash: hash.trim() }),
+        }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; ref?: string; amountNGN?: number; shippingNGN?: number; items?: { name: string; qty: number; lineNGN: number }[] };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string; ref?: string; amountNGN?: number; shippingNGN?: number; amountUSD?: number; shippingUSD?: number;
+        items?: { name: string; qty: number; lineNGN: number; lineUSD?: number }[];
+      };
       if (!res.ok || !data.ref || !data.items || data.amountNGN === undefined) throw new Error(data.error ?? "We could not record your order. Please try again.");
 
+      const crypto = kind === "crypto" && token;
       const message = buildOrderMessage({
-        method: "bank",
+        method: kind,
+        ...(crypto ? { token, chain: chain?.name, hash: hash.trim() } : { senderName: senderName.trim(), transferRef: transferRef.trim() }),
         reference: data.ref,
         customer: cleanCustomer(values),
-        items: data.items.map((i) => ({ name: i.name, qty: i.qty, total: formatNGN(i.lineNGN) })),
-        delivery: formatNGN(data.shippingNGN ?? 0),
-        totalPaid: formatNGN(data.amountNGN),
-        senderName: senderName.trim(),
-        transferRef: transferRef.trim(),
+        items: data.items.map((i) => ({ name: i.name, qty: i.qty, total: crypto ? formatToken(i.lineUSD ?? 0, token) : formatNGN(i.lineNGN) })),
+        delivery: crypto ? formatToken(data.shippingUSD ?? 0, token) : formatNGN(data.shippingNGN ?? 0),
+        totalPaid: crypto ? formatToken(data.amountUSD ?? 0, token) : formatNGN(data.amountNGN),
+        trackUrl: `${window.location.origin}/track?ref=${encodeURIComponent(data.ref)}`,
       });
       const url = whatsappUrl(message, whatsappBase);
       if (!url) throw new Error("WhatsApp contact is not configured.");
       try { sessionStorage.setItem(USDC_WA_KEY, url); } catch { /* storage unavailable */ }
       if (tab) tab.location.href = url;
       clear();
-      router.push(`/checkout/complete?method=bank&ref=${encodeURIComponent(data.ref)}`);
+      router.push(`/checkout/complete?method=${kind === "bank" ? "bank" : method}&ref=${encodeURIComponent(data.ref)}`);
     } catch (e) {
       tab?.close();
       setError(e instanceof Error ? e.message : "We could not record your order. Please try again.");
@@ -147,40 +160,13 @@ export function CheckoutForm() {
     }
   }
 
-  function confirmUsdc() {
-    if (!priced.shippingKnown) { setError("Please select your state so delivery can be added."); return; }
-    if (!chain || !token || !addressReady) { setError("Crypto payment is not available right now."); return; }
-    const valid = chain.family === "evm" ? EVM_HASH.test(hash.trim()) : SOL_SIG.test(hash.trim());
-    if (!valid) { setError("Please paste a valid transaction hash for the selected chain."); return; }
-    if (!whatsappBase) { setError("WhatsApp contact is not configured."); return; }
-
-    const reference = `STM-${Date.now().toString(36).toUpperCase()}`;
-    const message = buildOrderMessage({
-      method: "crypto",
-      token,
-      reference,
-      customer: cleanCustomer(values),
-      items: priced.items.map((i) => ({ name: i.product.name, qty: i.qty, total: formatToken(i.lineUSDC, token) })),
-      delivery: formatToken(priced.shippingUSDC, token),
-      totalPaid: formatToken(priced.totalUSDC, token),
-      chain: chain.name,
-      hash: hash.trim(),
-    });
-    const url = whatsappUrl(message, whatsappBase);
-    if (!url) { setError("WhatsApp contact is not configured."); return; }
-    try { sessionStorage.setItem(USDC_WA_KEY, url); } catch { /* storage unavailable */ }
-    window.open(url, "_blank", "noopener,noreferrer");
-    clear();
-    router.push(`/checkout/complete?method=usdc&token=${token}`);
-  }
-
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     track({ t: method === "naira" ? "co" : method === "bank" ? "bank" : "usdc" });
     if (method === "naira") void payNaira();
-    else if (method === "bank") void confirmBank();
-    else confirmUsdc();
+    else if (method === "bank") void confirmOffline("bank");
+    else void confirmOffline("crypto");
   }
 
   return (
@@ -221,7 +207,7 @@ export function CheckoutForm() {
           </div>
 
           {method === "bank" && (
-            <BankPanel bank={bank} reference={bankRef} totalNGN={priced.totalNGN} shippingKnown={priced.shippingKnown} steps={checkoutConfig.bankSteps}
+            <BankPanel bank={bank} reference={orderRef} totalNGN={priced.totalNGN} shippingKnown={priced.shippingKnown} steps={checkoutConfig.bankSteps}
               senderName={senderName} onSender={setSenderName} transferRef={transferRef} onTransferRef={setTransferRef} />
           )}
 

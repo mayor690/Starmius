@@ -21,6 +21,7 @@ export async function Footer() {
             {site.nav.map((i) => (
               <Link key={i.href} href={i.href} className="w-fit text-xs uppercase tracking-[0.3em] text-ivory-200 transition-colors hover:text-champagne-300">{i.label}</Link>
             ))}
+            <Link href="/track" className="w-fit text-xs uppercase tracking-[0.3em] text-ivory-200 transition-colors hover:text-champagne-300">Track order</Link>
           </nav>
           <div className="flex flex-col gap-4">
             {contact.channels.map((c) => (

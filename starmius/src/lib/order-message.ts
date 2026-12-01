@@ -36,6 +36,8 @@ export interface OrderMessageInput {
   /** Crypto only. */
   chain?: string;
   hash?: string;
+  /** Link where the customer can follow the order, e.g. https://site/track?ref=STM-XXXX. */
+  trackUrl?: string;
 }
 
 const LIMITS: Record<keyof OrderCustomer, number> = {
@@ -91,6 +93,7 @@ export function buildOrderMessage(o: OrderMessageInput): string {
   );
   if (o.delivery) lines.push(`Delivery fee: ${o.delivery}`);
   lines.push("", `*Total paid: ${o.totalPaid}*`);
+  if (o.trackUrl) lines.push("", `Track this order: ${o.trackUrl}`);
   return lines.join("\n");
 }
 

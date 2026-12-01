@@ -30,17 +30,17 @@ export const checkoutConfig = {
   ],
   pendingBank: {
     title: "Almost done",
-    body: "We have your order. Once your transfer reaches our account we will confirm it on WhatsApp and prepare your delivery.",
+    body: "We have your order. Once your transfer reaches our account we will confirm it here and on WhatsApp, then prepare your delivery.",
     cta: { label: "Continue shopping", href: "/shop" },
   },
   success: {
     title: "Thank you",
-    body: "Your payment was received. We will contact you shortly about delivery.",
+    body: "Your payment was received. Follow your order below.",
     cta: { label: "Continue shopping", href: "/shop" },
   },
   pending: {
     title: "Almost done",
-    body: "We have your crypto order details. Once we verify the transaction on chain, we will confirm your order.",
+    body: "We have your crypto order. Once we verify the transaction on chain we will confirm it here and on WhatsApp.",
     cta: { label: "Continue shopping", href: "/shop" },
   },
   failure: {

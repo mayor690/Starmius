@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cleanCustomer } from "@/lib/order-message";
+import { savePaystackOrder } from "@/lib/paystack-order";
 import { recordPaidOrder } from "@/lib/stats";
 
 /**
@@ -26,7 +27,9 @@ export async function POST(req: Request) {
     if (evt.event === "charge.success" && d?.reference && d.currency === "NGN" && typeof d.amount === "number") {
       const customer = cleanCustomer(d.metadata?.customer);
       const items = (d.metadata?.items ?? []).filter((i): i is { slug: string; qty: number } => typeof i.slug === "string" && typeof i.qty === "number");
-      await recordPaidOrder({ ref: d.reference, amountNGN: Math.round(d.amount / 100), shippingNGN: Number(d.metadata?.shippingNGN) || 0, state: customer.state, city: customer.city, items, at: d.paid_at });
+      const shippingNGN = Number(d.metadata?.shippingNGN) || 0;
+      await recordPaidOrder({ ref: d.reference, amountNGN: Math.round(d.amount / 100), shippingNGN, state: customer.state, city: customer.city, items, at: d.paid_at });
+      await savePaystackOrder({ reference: d.reference, amountNGN: Math.round(d.amount / 100), shippingNGN, customer: d.metadata?.customer, items, paidAt: d.paid_at });
     }
   } catch { /* acknowledge anyway so Paystack does not retry forever */ }
   return new Response("ok");

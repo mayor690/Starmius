@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
-import { formatNGN } from "@/lib/format";
+import { formatNGN, formatUSD } from "@/lib/format";
 import { Bars, Card, Panel, Ranked, n0, pct } from "./stats-charts";
 
 type Report = Awaited<ReturnType<typeof import("@/lib/stats").getReport>>;
@@ -40,7 +40,8 @@ export function StatsPanel() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card label="Sales (Naira)" value={formatNGN(t.revenueNGN)} sub={`${n0(t.orders)} orders, average ${formatNGN(t.aovNGN)}`} />
+        <Card label="Sales (Naira)" value={formatNGN(t.revenueNGN)} sub={`${n0(t.orders)} orders in all, naira average ${formatNGN(t.aovNGN)}`} />
+        <Card label="Crypto sales (USD)" value={formatUSD(t.revenueUSD)} sub="USDC and USDT you confirmed" />
         <Card label="Ad income" value={formatNGN(t.adRevenueNGN)} sub="Amounts you entered on banners" />
         <Card label="Sales + ad income" value={formatNGN(t.revenueNGN + t.adRevenueNGN)} />
         <Card label="Orders per visitor" value={pct(t.conversion)} sub="Paid orders / visitors" />
@@ -99,13 +100,13 @@ export function StatsPanel() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Sales by state"><Ranked empty="No paid orders in this period." rows={r.byState.map((s) => ({ key: `${s.state} (${s.orders})`, value: s.revenueNGN, label: formatNGN(s.revenueNGN) }))} /></Panel>
-        <Panel title="Recent paid orders" note="Card payments and bank transfers you marked as received">
+        <Panel title="Recent paid orders" note="Card payments, bank transfers and crypto you confirmed">
           {r.recentOrders.length ? (
             <ul className="divide-y divide-champagne-300/40 text-sm">
               {r.recentOrders.map((o) => (
                 <li key={o.ref} className="flex justify-between gap-4 py-2">
-                  <span><span className="block tabular-nums">{o.ref}</span><span className="text-xs text-muted">{new Date(o.at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })} &middot; {[o.city, o.state].filter(Boolean).join(", ") || "Unknown"} &middot; {o.items} item{o.items === 1 ? "" : "s"}{o.method === "bank" ? " \u00b7 Bank transfer" : ""}</span></span>
-                  <span className="font-display text-lg tabular-nums">{formatNGN(o.amountNGN)}</span>
+                  <span><span className="block tabular-nums">{o.ref}</span><span className="text-xs text-muted">{new Date(o.at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })} &middot; {[o.city, o.state].filter(Boolean).join(", ") || "Unknown"} &middot; {o.items} item{o.items === 1 ? "" : "s"}{o.method === "bank" ? " \u00b7 Bank transfer" : o.method === "usdc" || o.method === "usdt" ? ` \u00b7 ${o.method.toUpperCase()}` : ""}</span></span>
+                  <span className="font-display text-lg tabular-nums">{o.amountUSD ? formatUSD(o.amountUSD) : formatNGN(o.amountNGN)}</span>
                 </li>
               ))}
             </ul>

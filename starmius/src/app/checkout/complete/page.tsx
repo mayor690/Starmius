@@ -3,6 +3,8 @@ import Link from "next/link";
 import { checkoutConfig } from "@/data/checkout";
 import { ClearCart } from "@/components/clear-cart";
 import { WhatsAppNotify } from "@/components/whatsapp-notify";
+import { OrderStatus } from "@/components/order-status";
+import { savePaystackOrder } from "@/lib/paystack-order";
 import { getAllProducts, getShipping, getWhatsappBase } from "@/lib/store";
 import type { ShippingConfig } from "@/lib/shipping";
 import { recordPaidOrder } from "@/lib/stats";
@@ -74,12 +76,14 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
       // Counts toward the Stats page. Safe to repeat: each reference is stored once.
       const c = cleanCustomer(verified.customer);
       await recordPaidOrder({ ref: reference, amountNGN: verified.amountNGN, shippingNGN: verified.shippingNGN, state: c.state, city: c.city, items: verified.items }).catch(() => undefined);
+      // Keep the order so it can be followed from this page and moved through delivery by the team.
+      await savePaystackOrder({ reference, amountNGN: verified.amountNGN, shippingNGN: verified.shippingNGN, customer: verified.customer, items: verified.items }).catch(() => undefined);
       waUrl = nairaWhatsappUrl(reference, verified, await getAllProducts(), await getShipping(), await getWhatsappBase());
     }
-  } else if (q.method === "usdc" || q.method === "bank") outcome = "pending";
+  } else if (q.method === "usdc" || q.method === "usdt" || q.method === "bank") outcome = "pending";
 
   const isBank = outcome === "pending" && q.method === "bank";
-  const bankRef = isBank && /^STM-[A-Z0-9]{6,14}$/.test(q.ref ?? "") ? q.ref : undefined;
+  const orderRef = outcome === "pending" && /^STM-[A-Z0-9]{6,14}$/.test(q.ref ?? "") ? q.ref : undefined;
   const copy = isBank ? checkoutConfig.pendingBank : checkoutConfig[outcome];
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-8 px-6 py-32 text-center">
@@ -87,8 +91,8 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
       <h1 className="gold-text font-display text-5xl font-medium">{copy.title}</h1>
       <span className="h-px w-12 bg-champagne-500" aria-hidden="true" />
       <p className="leading-relaxed text-muted">{copy.body}</p>
-      {bankRef && <p className="text-xs tracking-[0.25em] text-champagne-700">Order {bankRef}</p>}
       {reference && outcome === "success" && <p className="text-xs tracking-[0.25em] text-champagne-700">{reference}</p>}
+      {(orderRef || (outcome === "success" && reference)) && <OrderStatus reference={(orderRef ?? reference) as string} />}
       {outcome === "success" && waUrl && reference && <WhatsAppNotify url={waUrl} reference={reference} />}
       {outcome === "pending" && <WhatsAppNotify />}
       <Link href={copy.cta.href} className="btn btn-outline">{copy.cta.label}</Link>
