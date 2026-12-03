@@ -3,8 +3,10 @@ import { getAllProducts, getCategories } from "@/lib/products";
 import { toneFor } from "@/lib/category-colors";
 import { site } from "@/data/site";
 
+// Phones: two chips per row (the odd last one spans the full row), tighter type.
+// sm and up: the original centred, wrapping row.
 const BASE =
-  "inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-[0.7rem] font-medium uppercase tracking-[0.2em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne-600";
+  "inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[0.65rem] font-medium uppercase tracking-[0.1em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne-600 [&:last-child:nth-child(odd)]:col-span-2 sm:w-auto sm:gap-2 sm:px-5 sm:text-[0.7rem] sm:tracking-[0.2em] sm:[&:last-child:nth-child(odd)]:col-span-1";
 
 function Check() {
   return (
@@ -22,7 +24,7 @@ export async function CategoryFilter({ active }: { active?: string }) {
     ...categories.map((c) => ({ id: c.id, name: c.name, n: count(c.id), tone: toneFor(c.id) })),
   ];
   return (
-    <nav aria-label="Categories" className="flex flex-wrap justify-center gap-2.5">
+    <nav aria-label="Categories" className="mx-auto grid max-w-md grid-cols-2 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center sm:gap-2.5">
       {items.map((c) => {
         const isActive = (active ?? "") === c.id;
         const look = c.tone
@@ -35,9 +37,9 @@ export async function CategoryFilter({ active }: { active?: string }) {
             aria-current={isActive ? "page" : undefined}
             className={`${BASE} ${look} ${isActive ? "shadow-md" : ""}`}
           >
-            {isActive ? <Check /> : c.tone ? <span className={`size-2 shrink-0 rounded-full ${c.tone.dot}`} aria-hidden="true" /> : null}
-            <span>{c.name}</span>
-            <span className={`rounded-full px-1.5 text-[0.65rem] tabular-nums ${isActive ? "bg-white/20" : "bg-black/[0.07]"}`}>{c.n}</span>
+            {isActive ? <Check /> : c.tone ? <span className={`hidden size-2 shrink-0 rounded-full sm:block ${c.tone.dot}`} aria-hidden="true" /> : null}
+            <span className="truncate">{c.name}</span>
+            <span className={`shrink-0 rounded-full px-1.5 text-[0.62rem] tabular-nums ${isActive ? "bg-white/20" : "bg-black/[0.07]"}`}>{c.n}</span>
           </Link>
         );
       })}
