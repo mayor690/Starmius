@@ -1,4 +1,5 @@
 import "server-only";
+import { usageTotals } from "./assistant-usage";
 import { createHmac } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -306,6 +307,8 @@ export async function getReport(rangeDays: number) {
 
   const adRevenueNGN = settings.banners.reduce((s, b) => s + (b.adRevenueNGN ?? 0), 0);
 
+  const assistant = await usageTotals(days[0] as string, days[days.length - 1] as string).catch(() => ({ asked: 0, handoffs: 0 }));
+
   return {
     range, from: days[0], to: days[days.length - 1],
     totals: {
@@ -314,7 +317,7 @@ export async function getReport(rangeDays: number) {
       conversion: visitors ? orders.length / visitors : 0,
       adImpressions: ads.reduce((s, a) => s + a.imp, 0), adClicks: ads.reduce((s, a) => s + a.clk, 0),
     },
-    funnel, daily, ads,
+    funnel, assistant, daily, ads,
     topPages: sortCounts(paths, 10), referrers: sortCounts(refs, 8), devices: sortCounts(devices, 3),
     topProducts: Object.entries(products).map(([slug, p]) => ({ slug, ...p })).sort((a, b) => b.revenueNGN - a.revenueNGN).slice(0, 8),
     byState: Object.entries(byState).map(([state, s]) => ({ state, ...s })).sort((a, b) => b.revenueNGN - a.revenueNGN).slice(0, 8),

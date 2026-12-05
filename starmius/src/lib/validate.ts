@@ -6,7 +6,8 @@ import { addressProblem } from "./usdc";
 import { NIGERIA_STATES, type ShippingConfig } from "./shipping";
 import { DEFAULT_LOW_STOCK, STOCK_STATUSES } from "./stock";
 import { BANNER_DEVICE_LABELS, BANNER_PLACEMENT_LABELS, BANNER_TONE_LABELS, BANNER_TYPE_LABELS, HTML_AD_MAX, MAX_BANNERS, isOverlayFrequency } from "./banners";
-import type { Banner, BannerDevice, BannerPlacement, BannerTone, BannerType, Category, Product, SiteSettings, SocialLink, StockStatus } from "./types";
+import { defaultAssistant } from "./assistant-defaults";
+import type { AssistantSettings, Banner, BannerDevice, BannerPlacement, BannerTone, BannerType, Category, Product, SiteSettings, SocialLink, StockStatus } from "./types";
 
 /** Pure validators for everything the admin can write. Each returns the cleaned value or an error string. */
 
@@ -310,9 +311,25 @@ export function parseSettings(raw: unknown): Result<SiteSettings> {
   if (!banners.ok) return fail(banners.error);
   const adsEnabled = r.adsEnabled !== false;
   const overlayFrequency = isOverlayFrequency(r.overlayFrequency) ? r.overlayFrequency : "24h";
+  const assistant = parseAssistant(r.assistant);
+  if (!assistant.ok) return fail(assistant.error);
 
   return {
     ok: true,
-    value: { phone, adsEnabled, overlayFrequency, paystackEnabled, bank, usdc, carouselSeconds, shipping: shipping.value, banners: banners.value, lowStockThreshold: threshold, socials, email, brandHandle: clean(r.brandHandle, 60), address: block(r.address), hours: block(r.hours) },
+    value: { phone, adsEnabled, overlayFrequency, assistant: assistant.value, paystackEnabled, bank, usdc, carouselSeconds, shipping: shipping.value, banners: banners.value, lowStockThreshold: threshold, socials, email, brandHandle: clean(r.brandHandle, 60), address: block(r.address), hours: block(r.hours) },
   };
+}
+
+
+export function parseAssistant(raw: unknown): { ok: true; value: AssistantSettings } | { ok: false; error: string } {
+  const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const d = defaultAssistant();
+  const knowledge = typeof a.knowledge === "string" ? a.knowledge.replace(/\u0000/g, "").trim() : "";
+  if (knowledge.length > 4000) return { ok: false, error: "AI assistant notes are limited to 4000 characters." };
+  const cap = a.dailyCap === undefined ? d.dailyCap : Number(a.dailyCap);
+  if (!Number.isInteger(cap) || cap < 10 || cap > 5000) return { ok: false, error: "The AI daily limit must be a whole number from 10 to 5000." };
+  const list = Array.isArray(a.suggestions) ? a.suggestions : d.suggestions;
+  const suggestions = list.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
+  if (suggestions.length > 6 || suggestions.some((x) => x.length > 80)) return { ok: false, error: "Use up to 6 example questions of 80 characters or fewer." };
+  return { ok: true, value: { enabled: a.enabled === true, knowledge, dailyCap: cap, suggestions } };
 }

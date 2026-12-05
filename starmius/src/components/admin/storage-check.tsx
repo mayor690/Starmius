@@ -4,7 +4,7 @@ import { useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 
 type Line = { ok: boolean; detail: string };
-type Health = { mode: "cloudflare" | "files"; data: Line; images: Line; signIn?: { secret: Line; google: Line; email: Line } };
+type Health = { mode: "cloudflare" | "files"; data: Line; images: Line; signIn?: { secret: Line; google: Line; email: Line }; assistant?: Line };
 
 /** Lets the owner test that saving and uploading really work where the site is hosted. */
 export function StorageCheck() {
@@ -41,6 +41,10 @@ export function StorageCheck() {
             {row("Session secret", h.signIn.secret)}
             {row("Google sign-in", h.signIn.google)}
             {row("Emailed codes", h.signIn.email)}
+          </>)}
+          {h.assistant && (<>
+            <li className="pt-2 text-xs uppercase tracking-[0.2em] text-muted">Assistant</li>
+            {row("AI assistant", h.assistant)}
           </>)}
         </ul>
       )}

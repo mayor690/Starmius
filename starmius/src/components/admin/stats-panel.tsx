@@ -91,6 +91,8 @@ export function StatsPanel() {
             { key: "Started Naira payment", value: r.funnel.co }, { key: "Paid orders", value: t.orders },
             { key: "Confirmed bank transfer on WhatsApp (not yet verified)", value: r.funnel.bank },
             { key: "Confirmed USDC or USDT on WhatsApp (not verified)", value: r.funnel.usdc },
+            { key: "Questions asked to Starmius AI", value: r.assistant.asked },
+            { key: "Tapped \"Talk to a person\" in the AI chat", value: r.assistant.handoffs },
           ]} />
         </Panel>
         <Panel title="Best sellers" note="By Naira sales, from paid orders">

@@ -38,9 +38,9 @@ function Pane({ active, seen, children }: { active: boolean; seen: boolean; chil
   return <div hidden={!active}>{children}</div>;
 }
 
-export function AdminApp({ role, perms, who, initialProducts, initialCategories, initialSettings, initialBanners, initialAds, paystackConfigured }: {
+export function AdminApp({ role, perms, who, initialProducts, initialCategories, initialSettings, initialBanners, initialAds, paystackConfigured, geminiConfigured }: {
   role: "owner" | "staff"; perms: Perm[]; who: string; initialProducts: Product[]; initialCategories: Category[]; initialSettings: SiteSettings | null;
-  initialBanners: Banner[]; initialAds: AdsState; paystackConfigured: boolean;
+  initialBanners: Banner[]; initialAds: AdsState; paystackConfigured: boolean; geminiConfigured: boolean;
 }) {
   const router = useRouter();
   const owner = role === "owner";
@@ -126,7 +126,7 @@ export function AdminApp({ role, perms, who, initialProducts, initialCategories,
         {owner && <Pane active={section === "stats"} seen={seen.has("stats")}><StatsPanel /></Pane>}
         {owner && initialSettings && (
           <Pane active={section === "settings"} seen={seen.has("settings")}>
-            <SiteSettingsForm initial={initialSettings} paystackConfigured={paystackConfigured} tab={settingsTab} onTab={setSettingsTab} />
+            <SiteSettingsForm initial={initialSettings} paystackConfigured={paystackConfigured} geminiConfigured={geminiConfigured} tab={settingsTab} onTab={setSettingsTab} />
           </Pane>
         )}
       </div>

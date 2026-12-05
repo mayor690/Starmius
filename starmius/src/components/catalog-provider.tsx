@@ -16,12 +16,14 @@ interface CatalogValue {
   bank: BankSettings;
   /** Card payments (Paystack) are switched on and set up. */
   paystackOn: boolean;
+  /** The Starmius AI helper: on only when switched on and a key is set. */
+  assistant: { on: boolean; suggestions: string[]; telegramUrl: string | null };
 }
 
-const CatalogContext = createContext<CatalogValue>({ products: [], categories: [], whatsappBase: null, shipping: { defaultNGN: 0, defaultUSDC: 0, zones: [], cityRules: [] }, carouselMs: 5000, usdc: { evmAddress: "", solanaAddress: "", disabledChains: [], disabledTokens: [] }, bank: { enabled: false, bankName: "", accountName: "", accountNumber: "", note: "" }, paystackOn: true });
+const CatalogContext = createContext<CatalogValue>({ products: [], categories: [], whatsappBase: null, shipping: { defaultNGN: 0, defaultUSDC: 0, zones: [], cityRules: [] }, carouselMs: 5000, usdc: { evmAddress: "", solanaAddress: "", disabledChains: [], disabledTokens: [] }, bank: { enabled: false, bankName: "", accountName: "", accountNumber: "", note: "" }, paystackOn: true, assistant: { on: false, suggestions: [], telegramUrl: null } });
 
-export function CatalogProvider({ products, categories, whatsappBase, shipping, carouselMs, usdc, bank, paystackOn, children }: CatalogValue & { children: ReactNode }) {
-  return <CatalogContext.Provider value={{ products, categories, whatsappBase, shipping, carouselMs, usdc, bank, paystackOn }}>{children}</CatalogContext.Provider>;
+export function CatalogProvider({ products, categories, whatsappBase, shipping, carouselMs, usdc, bank, paystackOn, assistant, children }: CatalogValue & { children: ReactNode }) {
+  return <CatalogContext.Provider value={{ products, categories, whatsappBase, shipping, carouselMs, usdc, bank, paystackOn, assistant }}>{children}</CatalogContext.Provider>;
 }
 
 export const useCatalog = () => useContext(CatalogContext);

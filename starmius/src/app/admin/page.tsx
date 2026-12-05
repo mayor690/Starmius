@@ -18,13 +18,13 @@ export default async function AdminPage() {
     return (
       <AdminApp role="staff" perms={session.perms} who={session.name} initialProducts={products} initialCategories={categories}
         initialSettings={null} initialBanners={(settings?.banners ?? []).map(({ adRevenueNGN: _private, ...b }) => b)}
-        initialAds={{ enabled: settings?.adsEnabled ?? true, overlayFrequency: settings?.overlayFrequency ?? "24h" }} paystackConfigured={false} />
+        initialAds={{ enabled: settings?.adsEnabled ?? true, overlayFrequency: settings?.overlayFrequency ?? "24h" }} paystackConfigured={false} geminiConfigured={false} />
     );
   }
 
   const [products, categories, settings] = await Promise.all([getRawProducts(), getCategories(), getSettings()]);
   return (
     <AdminApp role="owner" perms={session.perms} who="Owner" initialProducts={products} initialCategories={categories} initialSettings={settings}
-      initialBanners={settings.banners} initialAds={{ enabled: settings.adsEnabled, overlayFrequency: settings.overlayFrequency }} paystackConfigured={Boolean(process.env.PAYSTACK_SECRET_KEY)} />
+      initialBanners={settings.banners} initialAds={{ enabled: settings.adsEnabled, overlayFrequency: settings.overlayFrequency }} paystackConfigured={Boolean(process.env.PAYSTACK_SECRET_KEY)} geminiConfigured={Boolean(process.env.GEMINI_API_KEY)} />
   );
 }

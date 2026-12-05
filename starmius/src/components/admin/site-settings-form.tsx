@@ -6,6 +6,7 @@ import type { SiteSettings } from "@/lib/types";
 import { BankEditor } from "./bank-editor";
 import { ContactEditor } from "./contact-editor";
 import { DisplayEditor } from "./display-editor";
+import { AssistantEditor } from "./assistant-editor";
 import { PaystackEditor } from "./paystack-editor";
 import { ShippingEditor } from "./shipping-editor";
 import { SocialEditor } from "./social-editor";
@@ -14,13 +15,14 @@ import { StorageCheck } from "./storage-check";
 import { SubTabs, type TabDef } from "./sub-tabs";
 import { UsdcEditor } from "./usdc-editor";
 
-export type SettingsTab = "contact" | "payments" | "delivery" | "store" | "team";
+export type SettingsTab = "contact" | "payments" | "delivery" | "store" | "assistant" | "team";
 
 const TABS: (TabDef<SettingsTab> & { hint: string })[] = [
   { id: "contact", label: "Contact & social", hint: "How customers reach you: email, address, opening hours and social links." },
   { id: "payments", label: "Payments", hint: "How customers can pay: card, bank transfer and crypto." },
   { id: "delivery", label: "Delivery", hint: "Delivery fees by state and by city or town." },
   { id: "store", label: "Stock & display", hint: "When to show low-stock labels, and how fast picture carousels move." },
+  { id: "assistant", label: "AI assistant", hint: "Turn the Starmius AI chat on, add your own notes, and set a daily limit." },
   { id: "team", label: "Team & system", hint: "Add staff and choose what each may do, see what they changed, and check that saving and uploads work." },
 ];
 export const isSettingsTab = (v: string): v is SettingsTab => TABS.some((t) => t.id === v);
@@ -32,8 +34,8 @@ const divider = "border-t border-champagne-300/40 pt-10";
  * All settings share one form and one Save button, so a change on any tab is saved together.
  * The save bar stays in view and says when something is unsaved. Staff and the storage check save by themselves.
  */
-export function SiteSettingsForm({ initial, paystackConfigured, tab, onTab }: {
-  initial: SiteSettings; paystackConfigured: boolean; tab: SettingsTab; onTab: (t: SettingsTab) => void;
+export function SiteSettingsForm({ initial, paystackConfigured, geminiConfigured, tab, onTab }: {
+  initial: SiteSettings; paystackConfigured: boolean; geminiConfigured: boolean; tab: SettingsTab; onTab: (t: SettingsTab) => void;
 }) {
   const [s, setS] = useState<SiteSettings>(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
@@ -87,6 +89,7 @@ export function SiteSettingsForm({ initial, paystackConfigured, tab, onTab }: {
         </>)}
         {tab === "delivery" && <ShippingEditor value={s.shipping} onChange={(shipping) => setS({ ...s, shipping })} />}
         {tab === "store" && <DisplayEditor s={s} onChange={setS} />}
+        {tab === "assistant" && <AssistantEditor s={s} onChange={setS} keySet={geminiConfigured} />}
         {tab === "team" && (<>
           <StaffManager />
           <div className={divider}><StorageCheck /></div>

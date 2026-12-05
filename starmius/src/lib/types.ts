@@ -102,6 +102,7 @@ export interface SiteSettings {
   /** Master switch for every banner, overlay and ad. Off hides them all without deleting anything. */
   adsEnabled: boolean;
   overlayFrequency: OverlayFrequency;
+  assistant: AssistantSettings;
 }
 
 export interface Contact {
@@ -156,4 +157,15 @@ export interface Banner {
   /** Optional YYYY-MM-DD window (Nigeria time). Empty means no limit. */
   startsAt?: string;
   endsAt?: string;
+}
+
+/** The Starmius AI chat helper. Off until switched on here and GEMINI_API_KEY is set on the server. */
+export interface AssistantSettings {
+  enabled: boolean;
+  /** Extra facts, policies and tone the owner wants the assistant to follow. */
+  knowledge: string;
+  /** Most questions answered per day across all visitors. */
+  dailyCap: number;
+  /** Tap-to-ask examples shown when the chat opens. */
+  suggestions: string[];
 }

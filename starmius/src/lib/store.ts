@@ -10,6 +10,7 @@ import { SAMPLE_BANNERS, isLive } from "./banners";
 import { readDoc, writeDoc, writeUpload } from "./storage";
 import { seedUsdc } from "./usdc";
 import { DEFAULT_LOW_STOCK, effectiveStock } from "./stock";
+import { defaultAssistant } from "./assistant-defaults";
 import type { Category, Contact, Product, SiteSettings, SocialLink } from "./types";
 
 /**
@@ -31,6 +32,7 @@ const seedSettings = (): SiteSettings => ({
   banners: withDemoBanners(SAMPLE_BANNERS),
   adsEnabled: true,
   overlayFrequency: "24h",
+  assistant: defaultAssistant(),
   carouselSeconds: 5,
   usdc: seedUsdc(),
   paystackEnabled: true,
@@ -141,4 +143,16 @@ export async function saveUpload(data: Buffer, ext: "jpg" | "png" | "webp"): Pro
   const name = `${randomBytes(12).toString("hex")}.${ext}`;
   await writeUpload(name, data, TYPES[ext]);
   return `/media/${name}`;
+}
+
+export const getAssistantSettings = async () => ({ ...defaultAssistant(), ...(await readSettings()).assistant });
+
+/** What the browser needs to show the chat button. The key and the notes never leave the server. */
+export async function getAssistantPublic() {
+  const [ai, socials] = await Promise.all([getAssistantSettings(), getSocials()]);
+  return {
+    on: ai.enabled && Boolean(process.env.GEMINI_API_KEY),
+    suggestions: ai.suggestions,
+    telegramUrl: socials.find((x) => x.id === "telegram")?.url ?? null,
+  };
 }

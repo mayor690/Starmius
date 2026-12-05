@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Jost } from "next/font/google";
 import { headers } from "next/headers";
 import { site } from "@/data/site";
 import { AuthProvider } from "@/components/auth-provider";
+import { AssistantWidget } from "@/components/assistant-widget";
 import { SearchProvider } from "@/components/search-provider";
 import { CartProvider } from "@/components/cart-provider";
 import { Header } from "@/components/header";
@@ -11,7 +12,7 @@ import { CatalogProvider } from "@/components/catalog-provider";
 import { Analytics } from "@/components/analytics";
 import { BannerSlot } from "@/components/banner-slot";
 import { HideOnAdmin } from "@/components/hide-on-admin";
-import { getAllProducts, getBank, getCategories, getCarouselSeconds, getPaystackOn, getShipping, getUsdc, getWhatsappBase } from "@/lib/store";
+import { getAllProducts, getAssistantPublic, getBank, getCategories, getCarouselSeconds, getPaystackOn, getShipping, getUsdc, getWhatsappBase } from "@/lib/store";
 import "./globals.css";
 
 const display = Cormorant_Garamond({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-cormorant", display: "swap" });
@@ -55,17 +56,17 @@ export const viewport: Viewport = { themeColor: "#141211", colorScheme: "light" 
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [products, categories, whatsappBase, shipping, carouselSeconds, usdc, bank, paystackOn] = await Promise.all([getAllProducts(), getCategories(), getWhatsappBase(), getShipping(), getCarouselSeconds(), getUsdc(), getBank(), getPaystackOn()]);
+  const [products, categories, whatsappBase, shipping, carouselSeconds, usdc, bank, paystackOn, assistant] = await Promise.all([getAllProducts(), getCategories(), getWhatsappBase(), getShipping(), getCarouselSeconds(), getUsdc(), getBank(), getPaystackOn(), getAssistantPublic()]);
   return (
     <html lang="en" className={`${display.variable} ${sans.variable}`}>
       <body>
         <AuthProvider>
-          <CatalogProvider products={products} categories={categories} whatsappBase={whatsappBase} shipping={shipping} carouselMs={carouselSeconds * 1000} usdc={usdc} bank={bank} paystackOn={paystackOn}>
+          <CatalogProvider products={products} categories={categories} whatsappBase={whatsappBase} shipping={shipping} carouselMs={carouselSeconds * 1000} usdc={usdc} bank={bank} paystackOn={paystackOn} assistant={assistant}>
             <CartProvider>
               <SearchProvider>
               <Analytics />
               <HideOnAdmin><BannerSlot placement="top" /><Header /></HideOnAdmin>
-              <HideOnAdmin><BannerSlot placement="popup" /></HideOnAdmin>
+              <HideOnAdmin><BannerSlot placement="popup" /><AssistantWidget /></HideOnAdmin>
               <main>{children}</main>
               <HideOnAdmin><BannerSlot placement="bottom" /><Footer /></HideOnAdmin>
               </SearchProvider>

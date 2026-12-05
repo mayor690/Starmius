@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { emailMode } from "@/lib/email";
+import { geminiConfigured, geminiModels } from "@/lib/assistant";
 import { storageHealth } from "@/lib/storage";
 
 /** Owner only. Reports whether saving, uploads and customer sign-in are set up on this site. */
@@ -21,5 +22,8 @@ export async function GET(req: Request) {
       : mode === "dev-log" ? { ok: false, detail: "No email provider yet: codes only print in the server log (testing only). Add RESEND_API_KEY and EMAIL_FROM." }
       : { ok: false, detail: "Add RESEND_API_KEY and EMAIL_FROM so customers can sign in with an emailed code." },
   };
-  return NextResponse.json({ ...(await storageHealth()), signIn }, { headers: { "Cache-Control": "no-store" } });
+  const assistant = geminiConfigured()
+    ? { ok: true, detail: `Gemini key found. Models tried in order: ${geminiModels().join(", ")}.` }
+    : { ok: false, detail: "Add GEMINI_API_KEY (a free key from Google AI Studio) so the AI assistant can answer." };
+  return NextResponse.json({ ...(await storageHealth()), signIn, assistant }, { headers: { "Cache-Control": "no-store" } });
 }
