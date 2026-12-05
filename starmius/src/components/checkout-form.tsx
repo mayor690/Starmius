@@ -38,7 +38,7 @@ const SOL_SIG = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 
 export function CheckoutForm() {
   const router = useRouter();
-  const { lines, hydrated, clear } = useCart();
+  const { selectedLines: lines, lines: bag, hydrated, removeMany } = useCart();
   const { session } = useAuth();
 
   const { usdc, bank, paystackOn } = useCatalog();
@@ -134,10 +134,13 @@ export function CheckoutForm() {
 
   if (!hydrated) return <p className="py-24 text-center text-muted">Loading</p>;
   if (!priced.items.length) {
+    const noneTicked = bag.length > 0;
     return (
       <div className="flex flex-col items-center gap-8 py-24 text-center">
-        <p className="text-muted">{site.cart.empty}</p>
-        <Link href="/shop" className="btn btn-outline">{site.cart.continue}</Link>
+        <p className="max-w-sm text-muted">{noneTicked ? "No items are selected for payment. Tick the items you want to pay for in your bag." : site.cart.empty}</p>
+        {noneTicked
+          ? <Link href="/cart" className="btn btn-primary">Back to your bag</Link>
+          : <Link href="/shop" className="btn btn-outline">{site.cart.continue}</Link>}
       </div>
     );
   }
@@ -206,7 +209,7 @@ export function CheckoutForm() {
       try { sessionStorage.setItem(USDC_WA_KEY, url); } catch { /* storage unavailable */ }
       if (tab) tab.location.href = url;
       rememberDetails();
-      clear();
+      removeMany(lines.map((l) => l.slug));
       router.push(`/checkout/complete?method=${kind === "bank" ? "bank" : method}&ref=${encodeURIComponent(data.ref)}`);
     } catch (e) {
       tab?.close();

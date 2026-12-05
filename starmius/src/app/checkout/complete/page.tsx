@@ -69,10 +69,12 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
 
   let outcome: Outcome = "failure";
   let waUrl: string | null = null;
+  let paidSlugs: string[] = [];
   if (reference) {
     const verified = await verifyPaystack(reference);
     if (verified) {
       outcome = "success";
+      paidSlugs = verified.items.map((i) => i.slug);
       // Counts toward the Stats page. Safe to repeat: each reference is stored once.
       const c = cleanCustomer(verified.customer);
       await recordPaidOrder({ ref: reference, amountNGN: verified.amountNGN, shippingNGN: verified.shippingNGN, state: c.state, city: c.city, items: verified.items }).catch(() => undefined);
@@ -87,7 +89,7 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
   const copy = isBank ? checkoutConfig.pendingBank : checkoutConfig[outcome];
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-8 px-6 py-32 text-center">
-      {outcome !== "failure" && <ClearCart />}
+      {outcome === "success" && paidSlugs.length > 0 && <ClearCart slugs={paidSlugs} />}
       <span aria-hidden="true" className="grid size-16 place-items-center rounded-full border border-champagne-500 bg-ivory-100 text-champagne-700 shadow-[0_14px_30px_-18px_rgba(107,79,42,0.7)]">
         {outcome === "failure"
           ? <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M7 7l10 10M17 7 7 17" /></svg>
