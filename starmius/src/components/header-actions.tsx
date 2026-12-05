@@ -3,11 +3,16 @@
 import Link from "next/link";
 import { useCart } from "./cart-provider";
 import { Icon } from "./icons";
+import { useSearch } from "./search-provider";
 
 export function HeaderActions() {
   const { count, hydrated } = useCart();
+  const { open } = useSearch();
   return (
     <div className="flex items-center gap-5">
+      <button type="button" onClick={open} aria-label="Search" aria-keyshortcuts="/ Control+K Meta+K" className="grid size-9 place-items-center text-ivory-100 transition-colors hover:text-champagne-300">
+        <Icon name="search" className="size-5" />
+      </button>
       <Link href="/account" aria-label="Account" className="text-ivory-100 transition-colors hover:text-champagne-300">
         <Icon name="user" className="size-5" />
       </Link>
